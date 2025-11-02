@@ -1,0 +1,33 @@
+# planning docs are not part of the shipped repo
+docs/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+build/
+dist/
+
+# venv
+.venv/
+venv/
+env/
+
+# testing / coverage
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# env / secrets
+.env
+*.local
+
+# editors / os
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
