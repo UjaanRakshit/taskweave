@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: taskweave
+          POSTGRES_PASSWORD: taskweave
+          POSTGRES_DB: taskweave
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U taskweave"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TASKWEAVE_DATABASE_URL: postgresql+psycopg://taskweave:taskweave@localhost:5432/taskweave
+      TASKWEAVE_REDIS_URL: redis://localhost:6379/0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          version: "0.4.x"
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen --extra dev
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy libs
+
+      - name: Run migrations on a fresh database
+        run: uv run alembic -c libs/db/alembic.ini upgrade head
+
+      - name: Tests
+        run: uv run pytest
