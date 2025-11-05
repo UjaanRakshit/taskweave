@@ -1,0 +1,33 @@
+# Fly.io config for the api service. M0 ships an api-only deploy; the worker and
+# scheduler process groups get wired up in M8. Set DATABASE_URL and REDIS_URL as
+# Fly secrets, not here.
+app = "taskweave"
+primary_region = "iad"
+
+[build]
+  dockerfile = "docker/Dockerfile.api"
+
+[deploy]
+  release_command = "uv run alembic -c libs/db/alembic.ini upgrade head"
+
+[env]
+  TASKWEAVE_ENVIRONMENT = "prod"
+  TASKWEAVE_LOG_LEVEL = "INFO"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[http_service.checks]]
+  interval = "15s"
+  timeout = "3s"
+  grace_period = "10s"
+  method = "GET"
+  path = "/readyz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
