@@ -5,10 +5,27 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["dev", "test", "prod"]
+
+
+def _normalize_pg_url(url: str) -> str:
+    """Force the psycopg driver on a Postgres URL.
+
+    Managed providers (Fly, Heroku, etc.) hand out `postgres://...` or
+    `postgresql://...`; SQLAlchemy needs the explicit `postgresql+psycopg://`
+    driver, so rewrite the scheme while leaving everything else untouched.
+    """
+    for prefix in ("postgresql+psycopg://", "postgresql+"):
+        if url.startswith(prefix):
+            return url
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    return url
 
 
 class Settings(BaseSettings):
@@ -25,13 +42,26 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
-    # postgres, sync psycopg driver
-    database_url: str = "postgresql+psycopg://taskweave:taskweave@localhost:5432/taskweave"
+    # postgres, sync psycopg driver. Reads TASKWEAVE_DATABASE_URL first, then a
+    # bare DATABASE_URL (what Fly/Heroku set on attach).
+    database_url: str = Field(
+        default="postgresql+psycopg://taskweave:taskweave@localhost:5432/taskweave",
+        validation_alias=AliasChoices("TASKWEAVE_DATABASE_URL", "DATABASE_URL"),
+    )
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
 
-    # redis, ephemeral pub/sub + rate limiting
-    redis_url: str = "redis://localhost:6379/0"
+    # redis, ephemeral pub/sub + rate limiting. Reads TASKWEAVE_REDIS_URL first,
+    # then a bare REDIS_URL.
+    redis_url: str = Field(
+        default="redis://localhost:6379/0",
+        validation_alias=AliasChoices("TASKWEAVE_REDIS_URL", "REDIS_URL"),
+    )
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def _force_psycopg(cls, value: str) -> str:
+        return _normalize_pg_url(value)
 
     @property
     def is_prod(self) -> bool:
