@@ -8,6 +8,8 @@ durable Postgres state, idempotent execution, retries, and a full audit trail.
 
 Work in progress, built milestone by milestone.
 
+Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/ping`).
+
 ### Done so far
 
 - **M0 Foundation:** monorepo layout, uv tooling + lockfile, FastAPI skeleton

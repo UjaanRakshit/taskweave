@@ -26,6 +26,9 @@ htmlcov/
 .env
 *.local
 
+# deploy / build logs
+*.log
+
 # editors / os
 .vscode/
 .idea/
