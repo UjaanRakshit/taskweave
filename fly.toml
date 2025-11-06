@@ -1,33 +1,34 @@
-# Fly.io config for the api service. M0 ships an api-only deploy; the worker and
-# scheduler process groups get wired up in M8. Set DATABASE_URL and REDIS_URL as
-# Fly secrets, not here.
-app = "taskweave"
-primary_region = "iad"
+# Fly.io config for the api service. Worker and scheduler process groups get
+# wired up in M8. DATABASE_URL is set by `fly postgres attach`; the app reads it
+# directly. Redis (TASKWEAVE_REDIS_URL) gets wired in M6 when it is first used.
+app = 'taskweave-ujaan'
+primary_region = 'iad'
 
 [build]
-  dockerfile = "docker/Dockerfile.api"
+  dockerfile = 'Dockerfile'
 
 [deploy]
-  release_command = "uv run alembic -c libs/db/alembic.ini upgrade head"
+  release_command = 'uv run alembic -c libs/db/alembic.ini upgrade head'
 
 [env]
-  TASKWEAVE_ENVIRONMENT = "prod"
-  TASKWEAVE_LOG_LEVEL = "INFO"
+  TASKWEAVE_ENVIRONMENT = 'prod'
+  TASKWEAVE_LOG_LEVEL = 'INFO'
 
 [http_service]
   internal_port = 8000
   force_https = true
-  auto_stop_machines = true
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 1
 
-[[http_service.checks]]
-  interval = "15s"
-  timeout = "3s"
-  grace_period = "10s"
-  method = "GET"
-  path = "/readyz"
+  # liveness gates traffic; /readyz stays available as a DB+Redis readiness probe
+  [[http_service.checks]]
+    interval = '15s'
+    timeout = '3s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/healthz'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
