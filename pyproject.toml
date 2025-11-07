@@ -9,7 +9,7 @@ authors = [{ name = "Ujaan Rakshit", email = "urakshit3@gatech.edu" }]
 dependencies = [
     "fastapi>=0.115,<0.116",
     "uvicorn[standard]>=0.29",
-    "pydantic>=2.6",
+    "pydantic[email]>=2.6",
     "pydantic-settings>=2.2",
     "sqlalchemy>=2.0.29",
     "alembic>=1.13",
@@ -17,6 +17,8 @@ dependencies = [
     "redis>=5.0",
     "structlog>=24.1",
     "uuid6>=2024.1.12",
+    "argon2-cffi>=23.1",
+    "prometheus-client>=0.20",
 ]
 
 [project.optional-dependencies]
@@ -43,6 +45,10 @@ extend-exclude = ["libs/db/migrations/versions"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
 ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's Depends/Header/Query in argument defaults is the intended pattern
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
 
 [tool.mypy]
 python_version = "3.12"
