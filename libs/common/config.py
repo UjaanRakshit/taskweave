@@ -18,9 +18,8 @@ def _normalize_pg_url(url: str) -> str:
     `postgresql://...`; SQLAlchemy needs the explicit `postgresql+psycopg://`
     driver, so rewrite the scheme while leaving everything else untouched.
     """
-    for prefix in ("postgresql+psycopg://", "postgresql+"):
-        if url.startswith(prefix):
-            return url
+    if url.startswith("postgresql+"):
+        return url
     if url.startswith("postgresql://"):
         return "postgresql+psycopg://" + url[len("postgresql://") :]
     if url.startswith("postgres://"):
@@ -57,6 +56,10 @@ class Settings(BaseSettings):
         default="redis://localhost:6379/0",
         validation_alias=AliasChoices("TASKWEAVE_REDIS_URL", "REDIS_URL"),
     )
+
+    # auth / sessions
+    session_cookie_name: str = "tw_session"
+    session_ttl_seconds: int = Field(default=60 * 60 * 24 * 7, gt=0)
 
     @field_validator("database_url", mode="after")
     @classmethod
