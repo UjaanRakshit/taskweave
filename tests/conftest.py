@@ -9,6 +9,8 @@ import structlog
 from common.config import get_settings
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
 
 
 @pytest.fixture(autouse=True)
@@ -34,3 +36,28 @@ def app() -> FastAPI:
 def client(app: FastAPI) -> Iterator[TestClient]:
     with TestClient(app, raise_server_exceptions=False) as c:
         yield c
+
+
+@pytest.fixture(scope="session")
+def db_engine() -> Engine:
+    # importing models registers every table on the shared metadata
+    import db.models  # noqa: F401
+    from db.base import Base
+    from db.session import get_engine
+
+    engine = get_engine()
+    Base.metadata.create_all(engine)
+    return engine
+
+
+@pytest.fixture
+def clean_db(db_engine: Engine) -> Iterator[None]:
+    # truncate every mapped table dynamically so adding a model never breaks this
+    import db.models  # noqa: F401
+    from db.base import Base
+
+    names = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    if names:
+        with db_engine.begin() as conn:
+            conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+    yield
