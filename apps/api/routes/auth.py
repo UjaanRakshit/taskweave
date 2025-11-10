@@ -65,12 +65,13 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(request: Request, response: Response, db: Session = Depends(get_db)) -> Response:
+def logout(request: Request, db: Session = Depends(get_db)) -> Response:
     settings = get_settings()
     token = request.cookies.get(settings.session_cookie_name)
     if token:
         # delete the durable session row so the token cannot be reused
         SessionRepo(db).delete_by_token_hash(sha256_hex(token))
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
     response.delete_cookie(settings.session_cookie_name)
     return response
 
