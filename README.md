@@ -17,6 +17,12 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   logging + request_id middleware + error envelope, SQLAlchemy engine/session,
   tenant-scoped repository base, Alembic baseline migration, worker/scheduler
   stubs, Dockerfiles + compose for local dev, CI, Fly.io deploy config.
+- **M1 Auth & tenancy:** tenants/users/api_keys/sessions tables, argon2id
+  passwords, signup/login/logout/me over secure session cookies, API keys
+  (secret shown once, stored as sha256 hash + prefix), one unified auth
+  dependency resolving actor + tenant, repository-layer tenant scoping with
+  cross-tenant denial, the validation -> error-envelope path, and a `/metrics`
+  endpoint counting auth successes and failures.
 
 ## Layout
 
