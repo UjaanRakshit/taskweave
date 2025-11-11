@@ -1,4 +1,4 @@
-"""Repositories for the identity tables.
+"""Repositories for identity (M1) and workflows (M2).
 
 Most queries are tenant-scoped through TenantRepository. The exceptions are the
 auth bootstrap lookups (by email, by api-key prefix, by session token): those run
@@ -11,10 +11,10 @@ from __future__ import annotations
 import datetime
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from db.models import ApiKey, Tenant, User
+from db.models import ApiKey, Tenant, User, Workflow, WorkflowVersion
 from db.models import Session as SessionModel
 from db.repository import TenantRepository
 
@@ -102,3 +102,60 @@ class SessionRepo:
         if row is not None:
             self.session.delete(row)
             self.session.flush()
+
+
+class WorkflowRepo(TenantRepository[Workflow]):
+    model = Workflow
+
+    def create(self, tenant_id: uuid.UUID, name: str) -> Workflow:
+        wf = Workflow(tenant_id=tenant_id, name=name)
+        self.session.add(wf)
+        self.session.flush()
+        return wf
+
+    def rename(self, wf: Workflow, name: str) -> Workflow:
+        wf.name = name
+        self.session.flush()
+        return wf
+
+    def set_current_version(self, wf: Workflow, version_id: uuid.UUID) -> None:
+        wf.current_version_id = version_id
+        self.session.flush()
+
+    def delete(self, wf: Workflow) -> None:
+        self.session.delete(wf)
+        self.session.flush()
+
+
+class WorkflowVersionRepo(TenantRepository[WorkflowVersion]):
+    model = WorkflowVersion
+
+    def next_version_no(self, workflow_id: uuid.UUID) -> int:
+        stmt = select(func.max(WorkflowVersion.version_no)).where(
+            WorkflowVersion.workflow_id == workflow_id
+        )
+        current = self.session.execute(stmt).scalar()
+        return (current or 0) + 1
+
+    def create(
+        self, tenant_id: uuid.UUID, workflow_id: uuid.UUID, version_no: int, graph: dict
+    ) -> WorkflowVersion:
+        version = WorkflowVersion(
+            tenant_id=tenant_id, workflow_id=workflow_id, version_no=version_no, graph=graph
+        )
+        self.session.add(version)
+        self.session.flush()
+        return version
+
+    def list_for_workflow(
+        self, tenant_id: uuid.UUID, workflow_id: uuid.UUID
+    ) -> list[WorkflowVersion]:
+        stmt = (
+            select(WorkflowVersion)
+            .where(
+                WorkflowVersion.tenant_id == tenant_id,
+                WorkflowVersion.workflow_id == workflow_id,
+            )
+            .order_by(WorkflowVersion.version_no)
+        )
+        return list(self.session.execute(stmt).scalars())
