@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -55,4 +56,47 @@ class ApiKeyCreateResponse(ApiKeyResponse):
 
 class ApiKeyListResponse(BaseModel):
     data: list[ApiKeyResponse]
+    next_cursor: str | None = None
+
+
+class WorkflowCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class WorkflowUpdateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class WorkflowResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    name: str
+    current_version_id: uuid.UUID | None = None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+
+
+class WorkflowListResponse(BaseModel):
+    data: list[WorkflowResponse]
+    next_cursor: str | None = None
+
+
+class WorkflowVersionCreateRequest(BaseModel):
+    graph: dict[str, Any]
+
+
+class WorkflowVersionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    workflow_id: uuid.UUID
+    version_no: int
+    graph: dict[str, Any]
+    created_at: datetime.datetime
+
+
+class WorkflowVersionListResponse(BaseModel):
+    data: list[WorkflowVersionResponse]
     next_cursor: str | None = None
