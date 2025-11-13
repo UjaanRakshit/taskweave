@@ -54,7 +54,7 @@ def validate_graph(graph: object) -> list[GraphError]:
     return errors
 
 
-def _node_keys(nodes: list) -> set[str]:
+def _node_keys(nodes: list[object]) -> set[str]:
     keys: set[str] = set()
     for node in nodes:
         if isinstance(node, dict) and isinstance(node.get("key"), str):
@@ -62,7 +62,7 @@ def _node_keys(nodes: list) -> set[str]:
     return keys
 
 
-def _validate_nodes(nodes: list) -> list[GraphError]:
+def _validate_nodes(nodes: list[object]) -> list[GraphError]:
     errors: list[GraphError] = []
     seen: set[str] = set()
 
@@ -100,7 +100,7 @@ def _validate_nodes(nodes: list) -> list[GraphError]:
     return errors
 
 
-def _validate_edges(edges: list, keys: set[str]) -> list[GraphError]:
+def _validate_edges(edges: list[object], keys: set[str]) -> list[GraphError]:
     errors: list[GraphError] = []
 
     for index, edge in enumerate(edges):
@@ -131,7 +131,7 @@ def _validate_edges(edges: list, keys: set[str]) -> list[GraphError]:
     return errors
 
 
-def _detect_cycles(edges: list, keys: set[str]) -> list[GraphError]:
+def _detect_cycles(edges: list[object], keys: set[str]) -> list[GraphError]:
     adjacency: dict[str, list[str]] = {k: [] for k in keys}
     indegree: dict[str, int] = dict.fromkeys(keys, 0)
 

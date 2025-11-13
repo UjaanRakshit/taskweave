@@ -81,4 +81,4 @@ class WorkflowVersion(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("workflows.id"), nullable=False, index=True
     )
     version_no: Mapped[int] = mapped_column(Integer, nullable=False)
-    graph: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    graph: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False)
