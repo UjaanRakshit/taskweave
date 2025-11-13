@@ -23,6 +23,12 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   dependency resolving actor + tenant, repository-layer tenant scoping with
   cross-tenant denial, the validation -> error-envelope path, and a `/metrics`
   endpoint counting auth successes and failures.
+- **M2 Workflows & graph:** workflows + immutable workflow_versions tables,
+  workflow CRUD, version minting with monotonic version numbers, and a pure
+  `libs/core` graph validator (cycles, dangling edges, self-loops, duplicate
+  keys, unknown task types, per-type bad config, node/edge limits) that returns
+  every error at once with a stable code and locator in the standard envelope.
+  Versions are immutable; a new version is minted on each change.
 
 ## Layout
 
