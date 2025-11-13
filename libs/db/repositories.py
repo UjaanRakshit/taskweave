@@ -64,7 +64,8 @@ class ApiKeyRepo(TenantRepository[ApiKey]):
 
     def get_by_prefix(self, prefix: str) -> list[ApiKey]:
         # auth bootstrap: prefix lookup before tenant is known
-        return list(self.session.execute(select(ApiKey).where(ApiKey.prefix == prefix)).scalars())
+        rows = self.session.execute(select(ApiKey).where(ApiKey.prefix == prefix)).scalars().all()
+        return list(rows)
 
     def revoke(self, key: ApiKey) -> None:
         key.revoked_at = _utcnow()
@@ -138,7 +139,11 @@ class WorkflowVersionRepo(TenantRepository[WorkflowVersion]):
         return (current or 0) + 1
 
     def create(
-        self, tenant_id: uuid.UUID, workflow_id: uuid.UUID, version_no: int, graph: dict
+        self,
+        tenant_id: uuid.UUID,
+        workflow_id: uuid.UUID,
+        version_no: int,
+        graph: dict[str, object],
     ) -> WorkflowVersion:
         version = WorkflowVersion(
             tenant_id=tenant_id, workflow_id=workflow_id, version_no=version_no, graph=graph
@@ -158,4 +163,4 @@ class WorkflowVersionRepo(TenantRepository[WorkflowVersion]):
             )
             .order_by(WorkflowVersion.version_no)
         )
-        return list(self.session.execute(stmt).scalars())
+        return list(self.session.execute(stmt).scalars().all())
