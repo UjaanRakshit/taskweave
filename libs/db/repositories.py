@@ -1,4 +1,4 @@
-"""Repositories for identity (M1) and workflows (M2).
+"""Repositories for identity (M1), workflows (M2), and runs (M3).
 
 Most queries are tenant-scoped through TenantRepository. The exceptions are the
 auth bootstrap lookups (by email, by api-key prefix, by session token): those run
@@ -14,7 +14,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from db.models import ApiKey, Tenant, User, Workflow, WorkflowVersion
+from db.models import ApiKey, Run, Task, Tenant, User, Workflow, WorkflowVersion
 from db.models import Session as SessionModel
 from db.repository import TenantRepository
 
@@ -162,5 +162,34 @@ class WorkflowVersionRepo(TenantRepository[WorkflowVersion]):
                 WorkflowVersion.workflow_id == workflow_id,
             )
             .order_by(WorkflowVersion.version_no)
+        )
+        return list(self.session.execute(stmt).scalars().all())
+
+
+class RunRepo(TenantRepository[Run]):
+    model = Run
+
+    def list_recent(self, tenant_id: uuid.UUID, *, limit: int = 50) -> list[Run]:
+        stmt = (
+            select(Run)
+            .where(Run.tenant_id == tenant_id)
+            .order_by(Run.created_at.desc())
+            .limit(limit)
+        )
+        return list(self.session.execute(stmt).scalars().all())
+
+    def get_by_idempotency_key(self, tenant_id: uuid.UUID, key: str) -> Run | None:
+        stmt = select(Run).where(Run.tenant_id == tenant_id, Run.idempotency_key == key)
+        return self.session.execute(stmt).scalar_one_or_none()
+
+
+class TaskRepo(TenantRepository[Task]):
+    model = Task
+
+    def list_for_run(self, tenant_id: uuid.UUID, run_id: uuid.UUID) -> list[Task]:
+        stmt = (
+            select(Task)
+            .where(Task.tenant_id == tenant_id, Task.run_id == run_id)
+            .order_by(Task.created_at)
         )
         return list(self.session.execute(stmt).scalars().all())
