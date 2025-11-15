@@ -12,7 +12,7 @@ from common.logging import configure_logging
 from common.middleware import RequestIdMiddleware
 from fastapi import FastAPI
 
-from api.routes import api_keys, auth, debug, health, metrics, ping, workflows
+from api.routes import api_keys, auth, debug, health, metrics, ping, runs, workflows
 
 
 def create_app() -> FastAPI:
@@ -32,6 +32,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(api_keys.router)
     app.include_router(workflows.router)
+    app.include_router(runs.router)
     if settings.environment != "prod":
         app.include_router(debug.router)
 

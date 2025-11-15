@@ -100,3 +100,45 @@ class WorkflowVersionResponse(BaseModel):
 class WorkflowVersionListResponse(BaseModel):
     data: list[WorkflowVersionResponse]
     next_cursor: str | None = None
+
+
+class RunTriggerRequest(BaseModel):
+    version_id: uuid.UUID | None = None
+
+
+class RunResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    workflow_id: uuid.UUID
+    version_id: uuid.UUID
+    state: str
+    trigger: str
+    created_at: datetime.datetime
+    started_at: datetime.datetime | None = None
+    finished_at: datetime.datetime | None = None
+
+
+class RunListResponse(BaseModel):
+    data: list[RunResponse]
+    next_cursor: str | None = None
+
+
+class TaskResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    run_id: uuid.UUID
+    node_key: str
+    type: str
+    state: str
+    output: dict[str, Any] | None = None
+    attempts_count: int
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+
+
+class TaskListResponse(BaseModel):
+    data: list[TaskResponse]
+    next_cursor: str | None = None
