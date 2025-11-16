@@ -20,10 +20,7 @@ def compute_backoff(strategy: str, attempt_no: int, base_ms: int, max_ms: int) -
     """
     if attempt_no < 1:
         attempt_no = 1
-    if strategy == "exponential":
-        delay = base_ms * (2 ** (attempt_no - 1))
-    else:
-        delay = base_ms
+    delay = base_ms * (2 ** (attempt_no - 1)) if strategy == "exponential" else base_ms
     if max_ms and max_ms > 0:
         delay = min(delay, max_ms)
     return int(delay)

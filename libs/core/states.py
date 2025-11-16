@@ -66,7 +66,9 @@ _TASK_ALLOWED: dict[TaskState, frozenset[TaskState]] = {
     TaskState.WAITING: frozenset(
         {TaskState.RUNNING, TaskState.SUCCEEDED, TaskState.FAILED, TaskState.SKIPPED}
     ),
-    TaskState.RETRYING: frozenset({TaskState.READY, TaskState.SKIPPED}),
+    # a retry's fresh queued attempt is claimed directly into RUNNING; READY is
+    # the intermediate the spec diagram shows when backoff has yet to elapse
+    TaskState.RETRYING: frozenset({TaskState.READY, TaskState.RUNNING, TaskState.SKIPPED}),
 }
 
 _RUN_ALLOWED: dict[RunState, frozenset[RunState]] = {
