@@ -29,6 +29,13 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   keys, unknown task types, per-type bad config, node/edge limits) that returns
   every error at once with a stable code and locator in the standard envelope.
   Versions are immutable; a new version is minted on each change.
+- **M3 Execution core:** runs/tasks/task_dependencies/attempts tables (attempts
+  are the queue), pure run/task/attempt state machines in `libs/core`, run
+  materialization, atomic claim via `FOR UPDATE SKIP LOCKED`, single-transaction
+  task completion with dependency release (tolerated vs intolerant failure,
+  cascading skips, atomic diamond joins), retries with backoff, run trigger +
+  read endpoints, and a worker claim-execute-complete loop. Concurrency tests
+  prove no double-claim and exactly-once join release, looped to catch races.
 
 ## Layout
 
