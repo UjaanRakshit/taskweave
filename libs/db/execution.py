@@ -27,7 +27,7 @@ from core.states import (
     eligibility,
     resolve_edge,
 )
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from db.models import Attempt, Run, Task, TaskDependency, WorkflowVersion
