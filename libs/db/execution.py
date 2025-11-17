@@ -136,12 +136,14 @@ def materialize_run(
     return run
 
 
-def _make_ready(
-    session: Session, task: Task, scheduled_for: datetime.datetime | None = None
-) -> None:
+def _make_ready(session: Session, task: Task, delay_ms: int = 0) -> None:
     assert_task_transition(TaskState(task.state), TaskState.READY)
     task.state = TaskState.READY
     task.attempts_count += 1
+    # schedule against the DB clock (now()), never the host clock: claim_one
+    # compares scheduled_for to the DB's now(), and the two clocks can differ by
+    # tens of ms, which would otherwise make a fresh attempt briefly unclaimable.
+    scheduled_for = func.now() + datetime.timedelta(milliseconds=delay_ms)
     session.add(
         Attempt(
             tenant_id=task.tenant_id,
@@ -149,7 +151,7 @@ def _make_ready(
             run_id=task.run_id,
             attempt_no=task.attempts_count,
             state=AttemptState.QUEUED,
-            scheduled_for=scheduled_for or _utcnow(),
+            scheduled_for=scheduled_for,
         )
     )
 
@@ -237,6 +239,7 @@ def _handle_task_failure(session: Session, task: Task) -> None:
         assert_task_transition(TaskState(task.state), TaskState.RETRYING)
         task.state = TaskState.RETRYING
         task.attempts_count += 1
+        # DB-clock schedule (see _make_ready); backoff delay is added in DB time
         session.add(
             Attempt(
                 tenant_id=task.tenant_id,
@@ -244,7 +247,7 @@ def _handle_task_failure(session: Session, task: Task) -> None:
                 run_id=task.run_id,
                 attempt_no=task.attempts_count,
                 state=AttemptState.QUEUED,
-                scheduled_for=_utcnow() + datetime.timedelta(milliseconds=delay),
+                scheduled_for=func.now() + datetime.timedelta(milliseconds=delay),
             )
         )
     else:
