@@ -1,6 +1,8 @@
 """Concurrency proofs: single-owner claim and exactly-once join release.
 
 These run the race many times because a race that passes once proves nothing.
+The thread targets bind the loop variables they use as default arguments so each
+round's closure captures that round's values (ruff B023).
 """
 
 from __future__ import annotations
@@ -23,7 +25,9 @@ def test_two_workers_no_double_claim(clean_db: None) -> None:
         results: dict[int, str | None] = {}
         barrier = threading.Barrier(2)
 
-        def claim(idx: int) -> None:
+        def claim(
+            idx: int, results: dict[int, str | None] = results, barrier: threading.Barrier = barrier
+        ) -> None:
             barrier.wait()
             with session_scope() as s:
                 attempt = claim_one(s, f"w{idx}")
@@ -58,7 +62,7 @@ def test_concurrent_parent_completion_releases_join_once(clean_db: None) -> None
         # complete B and C concurrently; their releases race on D's row
         barrier = threading.Barrier(2)
 
-        def process() -> None:
+        def process(barrier: threading.Barrier = barrier) -> None:
             barrier.wait()
             run_once("wX")
 

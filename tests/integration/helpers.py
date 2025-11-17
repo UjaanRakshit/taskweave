@@ -49,7 +49,7 @@ def make_run(graph: dict[str, Any]) -> uuid.UUID:
 def task_states(run_id: uuid.UUID) -> dict[str, str]:
     with session_scope() as s:
         rows = s.execute(select(Task.node_key, Task.state).where(Task.run_id == run_id)).all()
-        return {key: state for key, state in rows}
+        return dict(rows)
 
 
 def run_state(run_id: uuid.UUID) -> str:
