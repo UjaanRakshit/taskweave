@@ -100,6 +100,7 @@ class Run(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     trigger: Mapped[str] = mapped_column(String, nullable=False)
     idempotency_key: Mapped[str | None] = mapped_column(String, nullable=True)
     created_by: Mapped[str | None] = mapped_column(String, nullable=True)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     started_at: Mapped[datetime.datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

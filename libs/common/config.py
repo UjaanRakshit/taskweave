@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     session_cookie_name: str = "tw_session"
     session_ttl_seconds: int = Field(default=60 * 60 * 24 * 7, gt=0)
 
+    # execution durability
+    reaper_interval_seconds: float = Field(default=5.0, gt=0)
+    worker_heartbeat_seconds: float = Field(default=10.0, gt=0)
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _force_psycopg(cls, value: str) -> str:
