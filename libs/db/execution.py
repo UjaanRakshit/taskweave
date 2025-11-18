@@ -14,8 +14,15 @@ import datetime
 import uuid
 from typing import Any
 
+from common.metrics import (
+    record_lease_expiry,
+    record_retry,
+    record_run_outcome,
+    record_timeout,
+)
 from core.retry import compute_backoff, should_retry
 from core.states import (
+    TASK_TERMINAL,
     AttemptState,
     EdgeResolution,
     RunState,
@@ -152,6 +159,9 @@ def _make_ready(session: Session, task: Task, delay_ms: int = 0) -> None:
             attempt_no=task.attempts_count,
             state=AttemptState.QUEUED,
             scheduled_for=scheduled_for,
+            # stable across every attempt of this task so a retried/requeued
+            # attempt is deduplicated by a side-effecting downstream (TDD 4.4)
+            idempotency_key=str(task.id),
         )
     )
 
@@ -193,6 +203,28 @@ def claim_one(session: Session, worker_id: str) -> Attempt | None:
     return attempt
 
 
+def heartbeat(session: Session, attempt_id: uuid.UUID, worker_id: str) -> bool:
+    """Extend a leased attempt's lease. Returns False if the worker should stop.
+
+    A worker calls this every ~heartbeat_seconds while running. It returns False
+    if the attempt is no longer leased by this worker (reaped) or the run was
+    canceled, which is how cooperative cancellation reaches an in-flight worker.
+    """
+    attempt = session.get(Attempt, attempt_id, with_for_update=True)
+    if attempt is None or AttemptState(attempt.state) != AttemptState.LEASED:
+        return False
+    if attempt.worker_id != worker_id:
+        return False
+    run = session.get(Run, attempt.run_id)
+    if run is not None and (run.cancel_requested or RunState(run.state) == RunState.CANCELED):
+        return False
+    now = _utcnow()
+    attempt.heartbeat_at = now
+    attempt.lease_expires_at = now + datetime.timedelta(seconds=LEASE_SECONDS)
+    session.flush()
+    return True
+
+
 def complete_attempt(
     session: Session, *, attempt_id: uuid.UUID, success: bool, output: dict[str, Any]
 ) -> None:
@@ -209,6 +241,18 @@ def complete_attempt(
     task = session.execute(
         select(Task).where(Task.id == attempt.task_id).with_for_update()
     ).scalar_one()
+
+    run = session.get(Run, attempt.run_id)
+    if run is not None and (run.cancel_requested or RunState(run.state) == RunState.CANCELED):
+        # the run was canceled while this attempt was in flight: discard the
+        # result, do not release downstream or spawn a retry
+        attempt.state = AttemptState.ABANDONED
+        attempt.finished_at = _utcnow()
+        if TaskState(task.state) == TaskState.RUNNING:
+            assert_task_transition(TaskState.RUNNING, TaskState.SKIPPED)
+            task.state = TaskState.SKIPPED
+        session.flush()
+        return
 
     if success:
         assert_attempt_transition(AttemptState(attempt.state), AttemptState.SUCCEEDED)
@@ -239,6 +283,7 @@ def _handle_task_failure(session: Session, task: Task) -> None:
         assert_task_transition(TaskState(task.state), TaskState.RETRYING)
         task.state = TaskState.RETRYING
         task.attempts_count += 1
+        record_retry()
         # DB-clock schedule (see _make_ready); backoff delay is added in DB time
         session.add(
             Attempt(
@@ -248,6 +293,7 @@ def _handle_task_failure(session: Session, task: Task) -> None:
                 attempt_no=task.attempts_count,
                 state=AttemptState.QUEUED,
                 scheduled_for=func.now() + datetime.timedelta(milliseconds=delay),
+                idempotency_key=str(task.id),
             )
         )
     else:
@@ -303,6 +349,149 @@ def _release(session: Session, completed: Task) -> None:
         session.flush()
 
 
+def reap_expired_leases(session: Session) -> int:
+    """Abandon attempts whose lease expired and re-queue or terminal-fail them.
+
+    This is the crash-recovery sweep: a worker that dies stops heartbeating, its
+    lease lapses, and the reaper turns the orphaned attempt into a fresh queued
+    one (if retries remain) or a terminal failure. Rows are locked with SKIP
+    LOCKED so many reapers can run without fighting over the same attempt.
+    Returns the number of attempts reaped.
+    """
+    rows = (
+        session.execute(
+            select(Attempt)
+            .where(Attempt.state == AttemptState.LEASED, Attempt.lease_expires_at < func.now())
+            .with_for_update(skip_locked=True)
+        )
+        .scalars()
+        .all()
+    )
+    reaped = 0
+    affected_runs: set[uuid.UUID] = set()
+    for attempt in rows:
+        task = session.execute(
+            select(Task).where(Task.id == attempt.task_id).with_for_update()
+        ).scalar_one()
+        assert_attempt_transition(AttemptState(attempt.state), AttemptState.ABANDONED)
+        attempt.state = AttemptState.ABANDONED
+        attempt.finished_at = _utcnow()
+        if attempt.error is None:
+            attempt.error = {"error": "lease_expired"}
+        if _run_is_canceled(session, attempt.run_id):
+            # a canceled run must not spawn retries; just skip the orphaned task
+            if TaskState(task.state) == TaskState.RUNNING:
+                assert_task_transition(TaskState.RUNNING, TaskState.SKIPPED)
+                task.state = TaskState.SKIPPED
+        else:
+            # the task was RUNNING; route it through the same retry/terminal logic
+            # as an ordinary failure so retries and cascade semantics stay identical
+            _handle_task_failure(session, task)
+        affected_runs.add(attempt.run_id)
+        reaped += 1
+    session.flush()
+    for run_id in affected_runs:
+        _recompute_run(session, run_id)
+    session.flush()
+    if reaped:
+        record_lease_expiry(reaped)
+    return reaped
+
+
+def reap_timeouts(session: Session) -> int:
+    """Fail leased attempts whose task exceeded its timeout_ms.
+
+    A timed-out attempt is treated as a failure (retried if policy allows). The
+    bound is wall-clock since the attempt started. Returns how many timed out.
+    """
+    rows = session.execute(
+        select(Attempt, Task)
+        .join(Task, Task.id == Attempt.task_id)
+        .where(
+            Attempt.state == AttemptState.LEASED,
+            Task.timeout_ms.is_not(None),
+            Attempt.started_at.is_not(None),
+            Attempt.started_at + _timeout_interval(Task.timeout_ms) < func.now(),
+        )
+        .with_for_update(skip_locked=True, of=Attempt)
+    ).all()
+    timed_out = 0
+    affected_runs: set[uuid.UUID] = set()
+    for attempt, _task in rows:
+        task = session.execute(
+            select(Task).where(Task.id == attempt.task_id).with_for_update()
+        ).scalar_one()
+        assert_attempt_transition(AttemptState(attempt.state), AttemptState.FAILED)
+        attempt.state = AttemptState.FAILED
+        attempt.finished_at = _utcnow()
+        attempt.error = {"error": "timeout"}
+        if _run_is_canceled(session, attempt.run_id):
+            if TaskState(task.state) == TaskState.RUNNING:
+                assert_task_transition(TaskState.RUNNING, TaskState.SKIPPED)
+                task.state = TaskState.SKIPPED
+        else:
+            _handle_task_failure(session, task)
+        affected_runs.add(attempt.run_id)
+        timed_out += 1
+    session.flush()
+    for run_id in affected_runs:
+        _recompute_run(session, run_id)
+    session.flush()
+    if timed_out:
+        record_timeout(timed_out)
+    return timed_out
+
+
+def _timeout_interval(timeout_ms_col: Any) -> Any:
+    # timeout_ms (int milliseconds) -> a Postgres interval, computed in SQL
+    return func.make_interval(0, 0, 0, 0, 0, 0, timeout_ms_col / 1000.0)
+
+
+def _run_is_canceled(session: Session, run_id: uuid.UUID) -> bool:
+    run = session.get(Run, run_id)
+    return run is not None and (run.cancel_requested or RunState(run.state) == RunState.CANCELED)
+
+
+def request_cancel(session: Session, run: Run) -> None:
+    """Mark a run canceled and stop scheduling new work for it.
+
+    Sets cancel_requested so in-flight workers stop at their next heartbeat, drops
+    any not-yet-claimed queued attempts to abandoned, and skips tasks that have
+    not reached a terminal state. In-flight (leased) attempts are left to finish
+    or be reaped; their late completion is a no-op once the run is CANCELED.
+    """
+    assert_run_transition(RunState(run.state), RunState.CANCELED)
+    run.cancel_requested = True
+    run.state = RunState.CANCELED
+    run.finished_at = _utcnow()
+    record_run_outcome("canceled")
+
+    queued = (
+        session.execute(
+            select(Attempt)
+            .where(Attempt.run_id == run.id, Attempt.state == AttemptState.QUEUED)
+            .with_for_update()
+        )
+        .scalars()
+        .all()
+    )
+    for attempt in queued:
+        attempt.state = AttemptState.ABANDONED
+        attempt.finished_at = _utcnow()
+
+    tasks = (
+        session.execute(select(Task).where(Task.run_id == run.id).with_for_update()).scalars().all()
+    )
+    for task in tasks:
+        if (
+            TaskState(task.state) not in TASK_TERMINAL
+            and TaskState(task.state) != TaskState.RUNNING
+        ):
+            assert_task_transition(TaskState(task.state), TaskState.SKIPPED)
+            task.state = TaskState.SKIPPED
+    session.flush()
+
+
 def _recompute_run(session: Session, run_id: uuid.UUID) -> None:
     run = session.execute(select(Run).where(Run.id == run_id).with_for_update()).scalar_one()
     if RunState(run.state) in (RunState.SUCCEEDED, RunState.FAILED, RunState.CANCELED):
@@ -333,3 +522,4 @@ def _recompute_run(session: Session, run_id: uuid.UUID) -> None:
         run.state = new_state
         if new_state in (RunState.SUCCEEDED, RunState.FAILED):
             run.finished_at = _utcnow()
+            record_run_outcome(new_state.value)
