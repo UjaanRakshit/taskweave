@@ -15,10 +15,48 @@ auth_attempts = Counter(
     ["method", "result"],
 )
 
+task_retries = Counter(
+    "taskweave_task_retries_total",
+    "Task attempts re-queued after a retryable failure",
+)
+
+lease_expiries = Counter(
+    "taskweave_lease_expiries_total",
+    "Leased attempts reaped after their lease expired (dead workers)",
+)
+
+task_timeouts = Counter(
+    "taskweave_task_timeouts_total",
+    "Leased attempts failed for exceeding their task timeout",
+)
+
+run_outcomes = Counter(
+    "taskweave_run_outcomes_total",
+    "Runs reaching a terminal state by outcome",
+    ["outcome"],
+)
+
 
 def record_auth(method: str, result: str) -> None:
     """method is 'session' or 'api_key'; result is 'success' or 'failure'."""
     auth_attempts.labels(method=method, result=result).inc()
+
+
+def record_retry(count: int = 1) -> None:
+    task_retries.inc(count)
+
+
+def record_lease_expiry(count: int = 1) -> None:
+    lease_expiries.inc(count)
+
+
+def record_timeout(count: int = 1) -> None:
+    task_timeouts.inc(count)
+
+
+def record_run_outcome(outcome: str) -> None:
+    """outcome is 'succeeded', 'failed', or 'canceled'."""
+    run_outcomes.labels(outcome=outcome).inc()
 
 
 def render_latest() -> tuple[bytes, str]:
