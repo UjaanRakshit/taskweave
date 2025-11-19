@@ -36,6 +36,14 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   cascading skips, atomic diamond joins), retries with backoff, run trigger +
   read endpoints, and a worker claim-execute-complete loop. Concurrency tests
   prove no double-claim and exactly-once join release, looped to catch races.
+- **M4 Durability & recovery:** leases + heartbeats, a reaper that re-queues
+  dead-worker attempts (or terminal-fails when retries are exhausted), per-task
+  retry/backoff with spacing, per-task timeouts, run-level idempotent triggers
+  (`Idempotency-Key`), cooperative cancellation, restart recovery, and a stable
+  per-attempt idempotency key for at-least-once + idempotent effects. `/metrics`
+  adds retry, lease-expiry, timeout, and run-outcome counters. Crash recovery is
+  proven by test: kill a worker mid-flight, the attempt is reaped and completed
+  elsewhere with no manual step.
 
 ## Layout
 
