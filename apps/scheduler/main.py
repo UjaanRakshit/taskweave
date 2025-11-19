@@ -1,8 +1,8 @@
-"""Scheduler + reaper process stub.
+"""Scheduler + reaper process.
 
-Boots, logs, and idles. The real scheduler (cron + leader election) and reaper
-(expired-lease sweep) land in M4/M5. For now it just proves the container starts
-and stays up.
+Runs the reaper sweep on a fixed interval: detect dead workers (expired leases)
+and timed-out attempts, then re-queue or terminal-fail them. The cron scheduler
+and leader election land in M5; for now this process is the reaper.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ from types import FrameType
 
 from common.config import get_settings
 from common.logging import configure_logging, get_logger
+
+from scheduler.reaper import reap_once
 
 log = get_logger("scheduler")
 _running = True
@@ -32,7 +34,13 @@ def main() -> None:
 
     log.info("scheduler_started", environment=settings.environment)
     while _running:
-        time.sleep(1)
+        try:
+            reaped, timed_out = reap_once()
+            if reaped or timed_out:
+                log.info("reaper_swept", leases_reaped=reaped, timeouts=timed_out)
+        except Exception as exc:  # keep the loop alive on a transient DB error
+            log.error("reaper_cycle_failed", error=str(exc))
+        time.sleep(settings.reaper_interval_seconds)
     log.info("scheduler_stopped")
 
 
