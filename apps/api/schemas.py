@@ -142,3 +142,34 @@ class TaskResponse(BaseModel):
 class TaskListResponse(BaseModel):
     data: list[TaskResponse]
     next_cursor: str | None = None
+
+
+class ScheduleCreateRequest(BaseModel):
+    cron: str = Field(min_length=1, max_length=200)
+    timezone: str = Field(default="UTC", max_length=80)
+
+
+class ScheduleUpdateRequest(BaseModel):
+    cron: str | None = Field(default=None, max_length=200)
+    timezone: str | None = Field(default=None, max_length=80)
+    enabled: bool | None = None
+
+
+class ScheduleResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tenant_id: uuid.UUID
+    workflow_id: uuid.UUID
+    cron: str
+    timezone: str
+    enabled: bool
+    last_fired_at: datetime.datetime | None = None
+    next_fire_at: datetime.datetime | None = None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+
+
+class ScheduleListResponse(BaseModel):
+    data: list[ScheduleResponse]
+    next_cursor: str | None = None
