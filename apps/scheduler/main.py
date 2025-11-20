@@ -1,8 +1,8 @@
 """Scheduler + reaper process.
 
-Runs the reaper sweep on a fixed interval: detect dead workers (expired leases)
-and timed-out attempts, then re-queue or terminal-fail them. The cron scheduler
-and leader election land in M5; for now this process is the reaper.
+On each interval: sweep expired leases and timeouts (crash recovery), wake due
+delay/timer tasks, expire stale webhook callbacks, and — if elected leader —
+enqueue runs for due cron schedules.
 """
 
 from __future__ import annotations
@@ -13,8 +13,10 @@ from types import FrameType
 
 from common.config import get_settings
 from common.logging import configure_logging, get_logger
+from db.session import session_scope
 
-from scheduler.reaper import reap_once
+from scheduler.reaper import expire_callbacks_once, reap_once, wake_once
+from scheduler.scheduler import enqueue_due
 
 log = get_logger("scheduler")
 _running = True
@@ -26,6 +28,23 @@ def _stop(signum: int, frame: FrameType | None) -> None:
     _running = False
 
 
+def _tick() -> None:
+    reaped, timed_out = reap_once()
+    woken = wake_once()
+    expired = expire_callbacks_once()
+    with session_scope() as session:
+        enqueued = enqueue_due(session)
+    if reaped or timed_out or woken or expired or enqueued:
+        log.info(
+            "scheduler_tick",
+            leases_reaped=reaped,
+            timeouts=timed_out,
+            timers_woken=woken,
+            callbacks_expired=expired,
+            runs_enqueued=enqueued,
+        )
+
+
 def main() -> None:
     settings = get_settings()
     configure_logging(settings)
@@ -35,11 +54,9 @@ def main() -> None:
     log.info("scheduler_started", environment=settings.environment)
     while _running:
         try:
-            reaped, timed_out = reap_once()
-            if reaped or timed_out:
-                log.info("reaper_swept", leases_reaped=reaped, timeouts=timed_out)
+            _tick()
         except Exception as exc:  # keep the loop alive on a transient DB error
-            log.error("reaper_cycle_failed", error=str(exc))
+            log.error("scheduler_cycle_failed", error=str(exc))
         time.sleep(settings.reaper_interval_seconds)
     log.info("scheduler_stopped")
 
