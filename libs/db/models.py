@@ -127,6 +127,9 @@ class Task(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     backoff_base_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=1000)
     backoff_max_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=60000)
     timeout_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wake_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
     updated_at: Mapped[datetime.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
@@ -182,3 +185,47 @@ class Attempt(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     error: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class Callback(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A single-use token that resumes a WAITING webhook task (M5)."""
+
+    __tablename__ = "callbacks"
+
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    task_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token: Mapped[str] = mapped_column(String(200), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
+    consumed_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class Schedule(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A cron schedule that materializes runs of a workflow's current version (M5)."""
+
+    __tablename__ = "schedules"
+
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("workflows.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    cron: Mapped[str] = mapped_column(String(200), nullable=False)
+    timezone: Mapped[str] = mapped_column(String(80), nullable=False, default="UTC")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_fired_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    next_fire_at: Mapped[datetime.datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
