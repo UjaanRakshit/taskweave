@@ -59,6 +59,34 @@ def record_run_outcome(outcome: str) -> None:
     run_outcomes.labels(outcome=outcome).inc()
 
 
+scheduler_enqueues = Counter(
+    "taskweave_scheduler_enqueues_total",
+    "Runs enqueued by the cron scheduler",
+)
+
+callbacks_consumed = Counter(
+    "taskweave_callbacks_consumed_total",
+    "Webhook callback tokens successfully consumed",
+)
+
+fanout_children = Counter(
+    "taskweave_fanout_children_total",
+    "Child items produced by transform/map fan-out",
+)
+
+
+def record_scheduler_enqueue(count: int = 1) -> None:
+    scheduler_enqueues.inc(count)
+
+
+def record_callback_consumed(count: int = 1) -> None:
+    callbacks_consumed.inc(count)
+
+
+def record_fanout(count: int = 1) -> None:
+    fanout_children.inc(count)
+
+
 def render_latest() -> tuple[bytes, str]:
     """Return the Prometheus exposition payload and its content type."""
     return generate_latest(), CONTENT_TYPE_LATEST
