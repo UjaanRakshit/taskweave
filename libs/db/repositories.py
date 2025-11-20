@@ -1,4 +1,4 @@
-"""Repositories for identity (M1), workflows (M2), and runs (M3).
+"""Repositories for identity (M1), workflows (M2), runs (M3), schedules (M5).
 
 Most queries are tenant-scoped through TenantRepository. The exceptions are the
 auth bootstrap lookups (by email, by api-key prefix, by session token): those run
@@ -14,7 +14,7 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from db.models import ApiKey, Run, Task, Tenant, User, Workflow, WorkflowVersion
+from db.models import ApiKey, Run, Schedule, Task, Tenant, User, Workflow, WorkflowVersion
 from db.models import Session as SessionModel
 from db.repository import TenantRepository
 
@@ -193,3 +193,38 @@ class TaskRepo(TenantRepository[Task]):
             .order_by(Task.created_at)
         )
         return list(self.session.execute(stmt).scalars().all())
+
+
+class ScheduleRepo(TenantRepository[Schedule]):
+    model = Schedule
+
+    def create(
+        self,
+        tenant_id: uuid.UUID,
+        workflow_id: uuid.UUID,
+        cron: str,
+        timezone: str,
+        next_fire_at: datetime.datetime,
+    ) -> Schedule:
+        sched = Schedule(
+            tenant_id=tenant_id,
+            workflow_id=workflow_id,
+            cron=cron,
+            timezone=timezone,
+            next_fire_at=next_fire_at,
+        )
+        self.session.add(sched)
+        self.session.flush()
+        return sched
+
+    def list_for_workflow(self, tenant_id: uuid.UUID, workflow_id: uuid.UUID) -> list[Schedule]:
+        stmt = (
+            select(Schedule)
+            .where(Schedule.tenant_id == tenant_id, Schedule.workflow_id == workflow_id)
+            .order_by(Schedule.created_at)
+        )
+        return list(self.session.execute(stmt).scalars().all())
+
+    def delete(self, sched: Schedule) -> None:
+        self.session.delete(sched)
+        self.session.flush()
