@@ -19,6 +19,7 @@ dependencies = [
     "uuid6>=2024.1.12",
     "argon2-cffi>=23.1",
     "prometheus-client>=0.20",
+    "croniter>=6.2.2",
 ]
 
 [project.optional-dependencies]
@@ -48,7 +49,7 @@ ignore = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI's Depends/Header/Query in argument defaults is the intended pattern
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Header", "fastapi.Query", "fastapi.Body"]
 
 [tool.mypy]
 python_version = "3.12"
