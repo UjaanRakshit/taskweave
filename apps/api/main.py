@@ -23,6 +23,7 @@ from api.routes import (
     runs,
     schedules,
     workflows,
+    ws,
 )
 
 
@@ -46,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(runs.router)
     app.include_router(schedules.router)
     app.include_router(callbacks.router)
+    app.include_router(ws.router)
     if settings.environment != "prod":
         app.include_router(debug.router)
 
