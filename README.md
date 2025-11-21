@@ -44,6 +44,16 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   adds retry, lease-expiry, timeout, and run-outcome counters. Crash recovery is
   proven by test: kill a worker mid-flight, the attempt is reaped and completed
   elsewhere with no manual step.
+- **M5 Task catalog & scheduling:** five task types (http with an SSRF guard
+  that blocks loopback/link-local/private/metadata addresses; delay/timer that
+  parks the task WAITING holding no worker and wakes on a durable `wake_at`
+  sweep; conditional branch with a safe no-eval grammar that selects one path
+  and skips the rest; transform/map with bounded fan-out; webhook that parks for
+  an external callback). A public single-use, expiring callback token endpoint
+  resumes parked webhook tasks. Cron schedules get CRUD; a scheduler enqueues
+  due runs under a Postgres advisory-lock leader election, idempotent on
+  `(schedule, fire_time)` so leadership churn never double-fires. `/metrics`
+  adds scheduler-enqueue, callback-consumed, and fan-out counters.
 
 ## Layout
 
