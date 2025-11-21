@@ -1,20 +1,22 @@
 """task wake_at, callbacks, schedules
 
-Revision ID: 0006
-Revises: 0005
-Create date: M5.
+Revision ID: 0006_tasks_schedules
+Revises: 0005_durability
+Create Date: 2026-06-01
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0006"
-down_revision = "0005"
-branch_labels = None
-depends_on = None
+revision: str = "0006_tasks_schedules"
+down_revision: str | None = "0005_durability"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
