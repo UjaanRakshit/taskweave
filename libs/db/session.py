@@ -64,3 +64,8 @@ def check_db_connection() -> bool:
         return True
     except Exception:
         return False
+
+
+# importing registers the after-flush/after-commit listeners that publish
+# real-time events; kept at the bottom so the session API is defined first
+import db.events  # noqa: E402,F401
