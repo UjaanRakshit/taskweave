@@ -14,8 +14,9 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from db.models import ApiKey, Run, Schedule, Task, Tenant, User, Workflow, WorkflowVersion
+from db.models import ApiKey, Attempt, Run, Schedule, Task, Tenant, User, Workflow, WorkflowVersion
 from db.models import Session as SessionModel
+from db.pagination import paginate
 from db.repository import TenantRepository
 
 
@@ -75,6 +76,12 @@ class ApiKeyRepo(TenantRepository[ApiKey]):
         key.last_used_at = _utcnow()
         self.session.flush()
 
+    def page(
+        self, tenant_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[ApiKey], str | None]:
+        stmt = select(ApiKey).where(ApiKey.tenant_id == tenant_id)
+        return paginate(self.session, stmt, ApiKey, cursor=cursor, limit=limit)
+
 
 class SessionRepo:
     def __init__(self, session: Session) -> None:
@@ -127,6 +134,12 @@ class WorkflowRepo(TenantRepository[Workflow]):
         self.session.delete(wf)
         self.session.flush()
 
+    def page(
+        self, tenant_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[Workflow], str | None]:
+        stmt = select(Workflow).where(Workflow.tenant_id == tenant_id)
+        return paginate(self.session, stmt, Workflow, cursor=cursor, limit=limit)
+
 
 class WorkflowVersionRepo(TenantRepository[WorkflowVersion]):
     model = WorkflowVersion
@@ -165,6 +178,15 @@ class WorkflowVersionRepo(TenantRepository[WorkflowVersion]):
         )
         return list(self.session.execute(stmt).scalars().all())
 
+    def page_for_workflow(
+        self, tenant_id: uuid.UUID, workflow_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[WorkflowVersion], str | None]:
+        stmt = select(WorkflowVersion).where(
+            WorkflowVersion.tenant_id == tenant_id,
+            WorkflowVersion.workflow_id == workflow_id,
+        )
+        return paginate(self.session, stmt, WorkflowVersion, cursor=cursor, limit=limit)
+
 
 class RunRepo(TenantRepository[Run]):
     model = Run
@@ -182,6 +204,13 @@ class RunRepo(TenantRepository[Run]):
         stmt = select(Run).where(Run.tenant_id == tenant_id, Run.idempotency_key == key)
         return self.session.execute(stmt).scalar_one_or_none()
 
+    def page(
+        self, tenant_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[Run], str | None]:
+        # newest first: descending over the time-sortable UUIDv7 id
+        stmt = select(Run).where(Run.tenant_id == tenant_id)
+        return paginate(self.session, stmt, Run, cursor=cursor, limit=limit, descending=True)
+
 
 class TaskRepo(TenantRepository[Task]):
     model = Task
@@ -193,6 +222,23 @@ class TaskRepo(TenantRepository[Task]):
             .order_by(Task.created_at)
         )
         return list(self.session.execute(stmt).scalars().all())
+
+    def page_for_run(
+        self, tenant_id: uuid.UUID, run_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[Task], str | None]:
+        stmt = select(Task).where(Task.tenant_id == tenant_id, Task.run_id == run_id)
+        return paginate(self.session, stmt, Task, cursor=cursor, limit=limit)
+
+
+class AttemptRepo(TenantRepository[Attempt]):
+    model = Attempt
+
+    def page_for_run(
+        self, tenant_id: uuid.UUID, run_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[Attempt], str | None]:
+        # the audit log: every execution attempt of a run, oldest first
+        stmt = select(Attempt).where(Attempt.tenant_id == tenant_id, Attempt.run_id == run_id)
+        return paginate(self.session, stmt, Attempt, cursor=cursor, limit=limit)
 
 
 class ScheduleRepo(TenantRepository[Schedule]):
@@ -224,6 +270,14 @@ class ScheduleRepo(TenantRepository[Schedule]):
             .order_by(Schedule.created_at)
         )
         return list(self.session.execute(stmt).scalars().all())
+
+    def page_for_workflow(
+        self, tenant_id: uuid.UUID, workflow_id: uuid.UUID, *, cursor: str | None, limit: int
+    ) -> tuple[list[Schedule], str | None]:
+        stmt = select(Schedule).where(
+            Schedule.tenant_id == tenant_id, Schedule.workflow_id == workflow_id
+        )
+        return paginate(self.session, stmt, Schedule, cursor=cursor, limit=limit)
 
     def delete(self, sched: Schedule) -> None:
         self.session.delete(sched)

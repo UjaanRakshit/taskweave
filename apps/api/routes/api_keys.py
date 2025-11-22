@@ -11,7 +11,7 @@ from db.session import get_db
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
-from api.deps import Actor, get_actor
+from api.deps import Actor, PageParams, get_actor, get_page_params
 from api.schemas import (
     ApiKeyCreateRequest,
     ApiKeyCreateResponse,
@@ -37,11 +37,12 @@ def create_api_key(
 @router.get("", response_model=ApiKeyListResponse)
 def list_api_keys(
     actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
 ) -> ApiKeyListResponse:
-    keys = ApiKeyRepo(db).list(actor.tenant_id)
+    keys, next_cursor = ApiKeyRepo(db).page(actor.tenant_id, cursor=page.cursor, limit=page.limit)
     return ApiKeyListResponse(
-        data=[ApiKeyResponse.model_validate(k) for k in keys], next_cursor=None
+        data=[ApiKeyResponse.model_validate(k) for k in keys], next_cursor=next_cursor
     )
 
 

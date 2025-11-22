@@ -12,7 +12,7 @@ from db.session import get_db
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
-from api.deps import Actor, get_actor
+from api.deps import Actor, PageParams, get_actor, get_page_params
 from api.schemas import (
     ScheduleCreateRequest,
     ScheduleListResponse,
@@ -55,14 +55,17 @@ def create_schedule(
 def list_schedules(
     workflow_id: uuid.UUID,
     actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
 ) -> ScheduleListResponse:
     workflow = WorkflowRepo(db).get(actor.tenant_id, workflow_id)
     if workflow is None:
         raise NotFoundError("workflow not found")
-    rows = ScheduleRepo(db).list_for_workflow(actor.tenant_id, workflow.id)
+    rows, next_cursor = ScheduleRepo(db).page_for_workflow(
+        actor.tenant_id, workflow.id, cursor=page.cursor, limit=page.limit
+    )
     return ScheduleListResponse(
-        data=[ScheduleResponse.model_validate(s) for s in rows], next_cursor=None
+        data=[ScheduleResponse.model_validate(s) for s in rows], next_cursor=next_cursor
     )
 
 

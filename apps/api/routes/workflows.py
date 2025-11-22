@@ -12,7 +12,7 @@ from db.session import get_db
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from api.deps import Actor, get_actor
+from api.deps import Actor, PageParams, get_actor, get_page_params
 from api.schemas import (
     WorkflowCreateRequest,
     WorkflowListResponse,
@@ -46,11 +46,14 @@ def create_workflow(
 @router.get("", response_model=WorkflowListResponse)
 def list_workflows(
     actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
 ) -> WorkflowListResponse:
-    workflows = WorkflowRepo(db).list(actor.tenant_id)
+    workflows, next_cursor = WorkflowRepo(db).page(
+        actor.tenant_id, cursor=page.cursor, limit=page.limit
+    )
     return WorkflowListResponse(
-        data=[WorkflowResponse.model_validate(w) for w in workflows], next_cursor=None
+        data=[WorkflowResponse.model_validate(w) for w in workflows], next_cursor=next_cursor
     )
 
 
@@ -107,12 +110,15 @@ def create_version(
 def list_versions(
     workflow_id: uuid.UUID,
     actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
 ) -> WorkflowVersionListResponse:
     wf = _load_workflow(WorkflowRepo(db), actor.tenant_id, workflow_id)
-    versions = WorkflowVersionRepo(db).list_for_workflow(actor.tenant_id, wf.id)
+    versions, next_cursor = WorkflowVersionRepo(db).page_for_workflow(
+        actor.tenant_id, wf.id, cursor=page.cursor, limit=page.limit
+    )
     return WorkflowVersionListResponse(
-        data=[WorkflowVersionResponse.model_validate(v) for v in versions], next_cursor=None
+        data=[WorkflowVersionResponse.model_validate(v) for v in versions], next_cursor=next_cursor
     )
 
 
