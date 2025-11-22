@@ -144,6 +144,26 @@ class TaskListResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class AttemptResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    task_id: uuid.UUID
+    run_id: uuid.UUID
+    attempt_no: int
+    state: str
+    worker_id: str | None = None
+    started_at: datetime.datetime | None = None
+    finished_at: datetime.datetime | None = None
+    error: dict[str, Any] | None = None
+    created_at: datetime.datetime
+
+
+class AuditListResponse(BaseModel):
+    data: list[AttemptResponse]
+    next_cursor: str | None = None
+
+
 class ScheduleCreateRequest(BaseModel):
     cron: str = Field(min_length=1, max_length=200)
     timezone: str = Field(default="UTC", max_length=80)

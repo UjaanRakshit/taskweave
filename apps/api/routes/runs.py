@@ -7,14 +7,16 @@ import uuid
 from common.errors import ConflictError, NotFoundError, ValidationError
 from core.states import RUN_TERMINAL, RunState
 from db.execution import materialize_run, request_cancel
-from db.repositories import RunRepo, TaskRepo, WorkflowRepo, WorkflowVersionRepo
+from db.repositories import AttemptRepo, RunRepo, TaskRepo, WorkflowRepo, WorkflowVersionRepo
 from db.session import get_db
 from fastapi import APIRouter, Depends, Header, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from api.deps import Actor, get_actor
+from api.deps import Actor, PageParams, get_actor, get_page_params
 from api.schemas import (
+    AttemptResponse,
+    AuditListResponse,
     RunListResponse,
     RunResponse,
     RunTriggerRequest,
@@ -87,10 +89,13 @@ def trigger_run(
 @router.get("/runs", response_model=RunListResponse)
 def list_runs(
     actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
 ) -> RunListResponse:
-    runs = RunRepo(db).list_recent(actor.tenant_id)
-    return RunListResponse(data=[RunResponse.model_validate(r) for r in runs], next_cursor=None)
+    runs, next_cursor = RunRepo(db).page(actor.tenant_id, cursor=page.cursor, limit=page.limit)
+    return RunListResponse(
+        data=[RunResponse.model_validate(r) for r in runs], next_cursor=next_cursor
+    )
 
 
 @router.get("/runs/{run_id}", response_model=RunResponse)
@@ -124,10 +129,33 @@ def cancel_run(
 def list_run_tasks(
     run_id: uuid.UUID,
     actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
 ) -> TaskListResponse:
     run = RunRepo(db).get(actor.tenant_id, run_id)
     if run is None:
         raise NotFoundError("run not found")
-    tasks = TaskRepo(db).list_for_run(actor.tenant_id, run.id)
-    return TaskListResponse(data=[TaskResponse.model_validate(t) for t in tasks], next_cursor=None)
+    tasks, next_cursor = TaskRepo(db).page_for_run(
+        actor.tenant_id, run.id, cursor=page.cursor, limit=page.limit
+    )
+    return TaskListResponse(
+        data=[TaskResponse.model_validate(t) for t in tasks], next_cursor=next_cursor
+    )
+
+
+@router.get("/runs/{run_id}/audit", response_model=AuditListResponse)
+def run_audit(
+    run_id: uuid.UUID,
+    actor: Actor = Depends(get_actor),
+    page: PageParams = Depends(get_page_params),
+    db: Session = Depends(get_db),
+) -> AuditListResponse:
+    run = RunRepo(db).get(actor.tenant_id, run_id)
+    if run is None:
+        raise NotFoundError("run not found")
+    attempts, next_cursor = AttemptRepo(db).page_for_run(
+        actor.tenant_id, run.id, cursor=page.cursor, limit=page.limit
+    )
+    return AuditListResponse(
+        data=[AttemptResponse.model_validate(a) for a in attempts], next_cursor=next_cursor
+    )
