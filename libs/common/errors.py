@@ -35,10 +35,12 @@ class AppError(Exception):
         details: list[dict[str, Any]] | None = None,
         code: str | None = None,
         status_code: int | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.details = details or []
+        self.headers = headers or {}
         if code is not None:
             self.code = code
         if status_code is not None:
@@ -70,6 +72,11 @@ class ForbiddenError(AppError):
     code = "forbidden"
 
 
+class TooManyRequestsError(AppError):
+    status_code = 429
+    code = "rate_limited"
+
+
 def _request_id(request: Request) -> str | None:
     return getattr(request.state, "request_id", None)
 
@@ -94,6 +101,7 @@ async def _handle_app_error(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content=_envelope(exc.code, exc.message, _request_id(request), exc.details),
+        headers=exc.headers or None,
     )
 
 

@@ -65,6 +65,12 @@ class Settings(BaseSettings):
     reaper_interval_seconds: float = Field(default=5.0, gt=0)
     worker_heartbeat_seconds: float = Field(default=10.0, gt=0)
 
+    # rate limiting (fixed-window token bucket over Redis; fails open)
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = Field(default=60, gt=0)
+    rate_limit_per_api_key: int = Field(default=600, gt=0)
+    rate_limit_per_tenant: int = Field(default=1200, gt=0)
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _force_psycopg(cls, value: str) -> str:
