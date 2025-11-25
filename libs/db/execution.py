@@ -14,6 +14,8 @@ import uuid
 from typing import Any
 
 from common.metrics import (
+    observe_claim_latency,
+    observe_task_duration,
     record_callback_consumed,
     record_lease_expiry,
     record_retry,
@@ -202,6 +204,11 @@ def claim_one(session: Session, worker_id: str) -> Attempt | None:
     assert_task_transition(TaskState(task.state), TaskState.RUNNING)
     task.state = TaskState.RUNNING
     session.flush()
+    # how long the attempt waited in the queue past its scheduled time
+    if attempt.started_at is not None and attempt.scheduled_for is not None:
+        waited = (attempt.started_at - attempt.scheduled_for).total_seconds()
+        if waited >= 0:
+            observe_claim_latency(waited)
     return attempt
 
 
@@ -276,6 +283,8 @@ def complete_attempt(
         assert_attempt_transition(AttemptState(attempt.state), AttemptState.SUCCEEDED)
         attempt.state = AttemptState.SUCCEEDED
         attempt.finished_at = _utcnow()
+        if attempt.started_at is not None:
+            observe_task_duration((attempt.finished_at - attempt.started_at).total_seconds())
         assert_task_transition(TaskState(task.state), TaskState.SUCCEEDED)
         task.state = TaskState.SUCCEEDED
         task.output = output
