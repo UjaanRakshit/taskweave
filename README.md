@@ -54,6 +54,18 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   due runs under a Postgres advisory-lock leader election, idempotent on
   `(schedule, fire_time)` so leadership churn never double-fires. `/metrics`
   adds scheduler-enqueue, callback-consumed, and fan-out counters.
+- **M6 Real-time & API hardening:** a `GET /ws/runs/{id}` WebSocket that
+  authenticates, sends a full Postgres snapshot on connect, then streams live
+  deltas; state changes publish to Redis pub/sub from an after-commit listener
+  (so the API, worker, and scheduler all emit), and any replica fans them out to
+  connected clients. Reconnecting re-syncs via snapshot so nothing is lost.
+  Cursor pagination (`{data, next_cursor}`) on every list endpoint over the
+  time-sortable UUIDv7 ids. A Redis token-bucket rate limiter per api key and per
+  tenant returns `429 + Retry-After` in the envelope and fails open if Redis is
+  down. A paginated `GET /runs/{id}/audit` exposes the attempt history. `/metrics`
+  is completed to the full operational set: claim-latency and task-duration
+  histograms, queue-depth and attempts-in-flight gauges, open-WS-connections, and
+  rate-limit hits.
 
 ## Layout
 
