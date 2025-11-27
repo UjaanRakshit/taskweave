@@ -78,8 +78,16 @@ async def run_updates(websocket: WebSocket, run_id: uuid.UUID) -> None:
         return
     await websocket.send_json(snapshot)
 
-    pubsub = get_async_redis().pubsub()
-    await pubsub.subscribe(channel_for(run_id))
+    # if Redis is unreachable the client still has the durable snapshot; we just
+    # cannot stream live deltas, so close cleanly rather than erroring
+    try:
+        pubsub = get_async_redis().pubsub()
+        await pubsub.subscribe(channel_for(run_id))
+    except Exception as exc:
+        log.warning("ws_subscribe_failed", run_id=str(run_id), error=str(exc))
+        await websocket.close(code=1011)  # internal error; snapshot already sent
+        return
+
     inc_ws_connection()
     try:
         while True:
