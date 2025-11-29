@@ -8,7 +8,8 @@ durable Postgres state, idempotent execution, retries, and a full audit trail.
 
 Work in progress, built milestone by milestone.
 
-Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/ping`).
+Live: https://taskweave-ujaan.fly.dev — the React frontend and the API are
+served from one origin. Sign up, author a workflow, and trigger a run from the UI.
 
 ### Done so far
 
