@@ -66,11 +66,25 @@ Live skeleton: https://taskweave-ujaan.fly.dev (`/healthz`, `/readyz`, `/api/v1/
   is completed to the full operational set: claim-latency and task-duration
   histograms, queue-depth and attempts-in-flight gauges, open-WS-connections, and
   rate-limit hits.
+- **M7 Frontend:** a React + Vite + TypeScript (strict) app served same-origin
+  with the API. Signup/login/logout with session-aware routing; a paginated
+  workflow list; a workflow editor with two authoring modes over one undo/redo
+  graph draft — a form-based fallback and a React Flow drag canvas (palette, drawn
+  edges, dagre auto-layout, side-panel config) — with client-side validation that
+  mirrors `libs/core` so invalid graphs are blocked before save. The centerpiece
+  live-run canvas animates the DAG through task states over the WebSocket
+  (per-state color, running pulse, waiting/retry badges, edges lighting as
+  upstreams succeed) and re-syncs via snapshot on reconnect. Paginated run history
+  with a state filter; run detail with the live canvas, task table, audit
+  timeline, and cancel; cron schedule and API-key management (one-time secret
+  reveal). Every surface has empty/loading/error states and the API error
+  envelope renders as toasts. Vitest unit tests prove client/server validation
+  parity; Playwright e2e covers the core flows against the live stack.
 
 ## Layout
 
 ```
-apps/       api, worker, scheduler processes
+apps/       api, worker, scheduler processes, web (React frontend)
 libs/       core (domain), db (engine/session/repo/migrations), common (config/log/errors)
 tests/      unit, integration, e2e
 docker/     Dockerfiles + compose for local dev
@@ -88,11 +102,25 @@ uv run uvicorn api.main:app --reload
 
 Then hit http://localhost:8000/healthz.
 
+Frontend (proxies `/api` and `/ws` to the API above):
+
+```bash
+cd apps/web
+npm install
+npm run dev          # http://localhost:5173
+```
+
 ## Quality
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy libs
+uv run mypy libs apps
 uv run pytest
+
+cd apps/web
+npm run typecheck
+npm run build
+npm test             # vitest unit tests
+npm run test:e2e     # Playwright (needs the full stack running)
 ```
