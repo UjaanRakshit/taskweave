@@ -25,6 +25,7 @@ from api.routes import (
     workflows,
     ws,
 )
+from api.static import mount_frontend
 
 
 def create_app() -> FastAPI:
@@ -50,6 +51,9 @@ def create_app() -> FastAPI:
     app.include_router(ws.router)
     if settings.environment != "prod":
         app.include_router(debug.router)
+
+    # mount the built frontend last so its catch-all never shadows the API
+    mount_frontend(app)
 
     return app
 
