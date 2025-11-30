@@ -81,6 +81,14 @@ served from one origin. Sign up, author a workflow, and trigger a run from the U
   reveal). Every surface has empty/loading/error states and the API error
   envelope renders as toasts. Vitest unit tests prove client/server validation
   parity; Playwright e2e covers the core flows against the live stack.
+- **M8 Deploy & ops:** the full topology runs on Fly.io as three process groups
+  off one image — `app` (API + same-origin frontend), `worker` (the execution
+  loop), and `scheduler` (reaper sweeps, timer wakes, callback expiry, cron
+  enqueue). Postgres is attached and Upstash Redis is wired via a Fly secret;
+  Alembic runs as a gated release step before new code serves traffic. Health
+  checks hit `/healthz`, readiness `/readyz`. Verified end-to-end against the live
+  deployment: sign up, author a workflow, trigger a run, and the worker executes
+  it to completion.
 
 ## Layout
 
