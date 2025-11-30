@@ -89,6 +89,14 @@ served from one origin. Sign up, author a workflow, and trigger a run from the U
   checks hit `/healthz`, readiness `/readyz`. Verified end-to-end against the live
   deployment: sign up, author a workflow, trigger a run, and the worker executes
   it to completion.
+- **M9 Design system & restyle:** a graphite monochrome aesthetic driven by a
+  single design-token file (`src/styles/tokens.css`) — the only place color is
+  defined. Hierarchy comes from three surface depths and hairline borders; color
+  appears in exactly two places: a single emerald accent reserved for primary
+  actions and focus, and functional run-state colors on the live-run canvas and
+  badges. Draft/validation advisories are calm amber; active tabs are a thin
+  underline. Dark and light themes switch via a persisted `data-theme` toggle in
+  the top nav. A unit test guards theme persistence; all prior tests stay green.
 
 ## Layout
 
