@@ -1,1 +1,1 @@
-"""TaskWeave database layer: engine, session, base, repositories, migrations."""
+"""Erebus database layer: engine, session, base, repositories, migrations."""

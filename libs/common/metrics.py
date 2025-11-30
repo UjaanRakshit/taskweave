@@ -10,28 +10,28 @@ from __future__ import annotations
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
 auth_attempts = Counter(
-    "taskweave_auth_attempts_total",
+    "erebus_auth_attempts_total",
     "Authentication attempts by method and result",
     ["method", "result"],
 )
 
 task_retries = Counter(
-    "taskweave_task_retries_total",
+    "erebus_task_retries_total",
     "Task attempts re-queued after a retryable failure",
 )
 
 lease_expiries = Counter(
-    "taskweave_lease_expiries_total",
+    "erebus_lease_expiries_total",
     "Leased attempts reaped after their lease expired (dead workers)",
 )
 
 task_timeouts = Counter(
-    "taskweave_task_timeouts_total",
+    "erebus_task_timeouts_total",
     "Leased attempts failed for exceeding their task timeout",
 )
 
 run_outcomes = Counter(
-    "taskweave_run_outcomes_total",
+    "erebus_run_outcomes_total",
     "Runs reaching a terminal state by outcome",
     ["outcome"],
 )
@@ -60,17 +60,17 @@ def record_run_outcome(outcome: str) -> None:
 
 
 scheduler_enqueues = Counter(
-    "taskweave_scheduler_enqueues_total",
+    "erebus_scheduler_enqueues_total",
     "Runs enqueued by the cron scheduler",
 )
 
 callbacks_consumed = Counter(
-    "taskweave_callbacks_consumed_total",
+    "erebus_callbacks_consumed_total",
     "Webhook callback tokens successfully consumed",
 )
 
 fanout_children = Counter(
-    "taskweave_fanout_children_total",
+    "erebus_fanout_children_total",
     "Child items produced by transform/map fan-out",
 )
 
@@ -91,34 +91,34 @@ def record_fanout(count: int = 1) -> None:
 # realtime and rate-limit signals.
 
 claim_latency = Histogram(
-    "taskweave_claim_latency_seconds",
+    "erebus_claim_latency_seconds",
     "Time from an attempt becoming due to being claimed by a worker",
     buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
 )
 
 task_duration = Histogram(
-    "taskweave_task_duration_seconds",
+    "erebus_task_duration_seconds",
     "Wall-clock duration of a completed task attempt",
     buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0),
 )
 
 attempts_in_flight = Gauge(
-    "taskweave_attempts_in_flight",
+    "erebus_attempts_in_flight",
     "Attempts currently leased to a worker",
 )
 
 queue_depth = Gauge(
-    "taskweave_queue_depth",
+    "erebus_queue_depth",
     "Queued attempts whose scheduled time has passed and are waiting to be claimed",
 )
 
 ws_connections = Gauge(
-    "taskweave_ws_connections",
+    "erebus_ws_connections",
     "Open run-watch WebSocket connections on this replica",
 )
 
 rate_limit_hits = Counter(
-    "taskweave_rate_limit_hits_total",
+    "erebus_rate_limit_hits_total",
     "Requests rejected by the rate limiter",
     ["scope"],
 )

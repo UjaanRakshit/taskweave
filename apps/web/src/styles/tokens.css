@@ -1,4 +1,4 @@
-/* TaskWeave design tokens
+/* Erebus design tokens
    Single source of truth for color, spacing, radius, type.
    Import once at app root (e.g. in apps/web/src/main.tsx: import "./styles/tokens.css").
    Theme is switched by setting data-theme="dark" | "light" on <html> (or a root element).

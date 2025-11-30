@@ -1,4 +1,4 @@
-# TaskWeave
+# Erebus
 
 Multi-tenant workflow orchestration service. Users define workflows as DAGs of
 tasks, run them, and watch execution animate live in the browser. Backed by
@@ -8,7 +8,7 @@ durable Postgres state, idempotent execution, retries, and a full audit trail.
 
 Work in progress, built milestone by milestone.
 
-Live: https://taskweave-ujaan.fly.dev — the React frontend and the API are
+Live: https://erebus-ujaan.fly.dev — the React frontend and the API are
 served from one origin. Sign up, author a workflow, and trigger a run from the UI.
 
 ### Done so far

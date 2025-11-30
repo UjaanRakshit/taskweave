@@ -1,1 +1,1 @@
-"""TaskWeave scheduler + reaper process."""
+"""Erebus scheduler + reaper process."""

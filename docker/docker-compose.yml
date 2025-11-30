@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: taskweave
-      POSTGRES_PASSWORD: taskweave
-      POSTGRES_DB: taskweave
+      POSTGRES_USER: erebus
+      POSTGRES_PASSWORD: erebus
+      POSTGRES_DB: erebus
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U taskweave"]
+      test: ["CMD-SHELL", "pg_isready -U erebus"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -30,9 +30,9 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.api
     environment:
-      TASKWEAVE_ENVIRONMENT: dev
-      TASKWEAVE_DATABASE_URL: postgresql+psycopg://taskweave:taskweave@postgres:5432/taskweave
-      TASKWEAVE_REDIS_URL: redis://redis:6379/0
+      EREBUS_ENVIRONMENT: dev
+      EREBUS_DATABASE_URL: postgresql+psycopg://erebus:erebus@postgres:5432/erebus
+      EREBUS_REDIS_URL: redis://redis:6379/0
     command: >
       sh -c "uv run alembic -c libs/db/alembic.ini upgrade head &&
              uv run uvicorn api.main:app --host 0.0.0.0 --port 8000"
@@ -49,9 +49,9 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.worker
     environment:
-      TASKWEAVE_ENVIRONMENT: dev
-      TASKWEAVE_DATABASE_URL: postgresql+psycopg://taskweave:taskweave@postgres:5432/taskweave
-      TASKWEAVE_REDIS_URL: redis://redis:6379/0
+      EREBUS_ENVIRONMENT: dev
+      EREBUS_DATABASE_URL: postgresql+psycopg://erebus:erebus@postgres:5432/erebus
+      EREBUS_REDIS_URL: redis://redis:6379/0
     depends_on:
       postgres:
         condition: service_healthy
@@ -63,9 +63,9 @@ services:
       context: ..
       dockerfile: docker/Dockerfile.scheduler
     environment:
-      TASKWEAVE_ENVIRONMENT: dev
-      TASKWEAVE_DATABASE_URL: postgresql+psycopg://taskweave:taskweave@postgres:5432/taskweave
-      TASKWEAVE_REDIS_URL: redis://redis:6379/0
+      EREBUS_ENVIRONMENT: dev
+      EREBUS_DATABASE_URL: postgresql+psycopg://erebus:erebus@postgres:5432/erebus
+      EREBUS_REDIS_URL: redis://redis:6379/0
     depends_on:
       postgres:
         condition: service_healthy

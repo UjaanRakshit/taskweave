@@ -14,7 +14,7 @@ function TopBar() {
   const { me, logout } = useAuth();
   return (
     <div className="topbar">
-      <span className="brand">TaskWeave</span>
+      <span className="brand">Erebus</span>
       <nav>
         <NavLink to="/workflows" className={({ isActive }) => (isActive ? "active" : "")}>
           Workflows

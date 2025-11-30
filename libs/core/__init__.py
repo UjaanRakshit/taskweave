@@ -1,1 +1,1 @@
-"""TaskWeave domain core: state machines, eligibility, task types (later)."""
+"""Erebus domain core: state machines, eligibility, task types (later)."""

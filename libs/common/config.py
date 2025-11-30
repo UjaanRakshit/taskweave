@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     """All runtime config. Values come from env vars or a local .env file."""
 
     model_config = SettingsConfigDict(
-        env_prefix="TASKWEAVE_",
+        env_prefix="EREBUS_",
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -41,20 +41,20 @@ class Settings(BaseSettings):
     debug: bool = False
     log_level: str = "INFO"
 
-    # postgres, sync psycopg driver. Reads TASKWEAVE_DATABASE_URL first, then a
+    # postgres, sync psycopg driver. Reads EREBUS_DATABASE_URL first, then a
     # bare DATABASE_URL (what Fly/Heroku set on attach).
     database_url: str = Field(
-        default="postgresql+psycopg://taskweave:taskweave@localhost:5432/taskweave",
-        validation_alias=AliasChoices("TASKWEAVE_DATABASE_URL", "DATABASE_URL"),
+        default="postgresql+psycopg://erebus:erebus@localhost:5432/erebus",
+        validation_alias=AliasChoices("EREBUS_DATABASE_URL", "DATABASE_URL"),
     )
     db_pool_size: int = Field(default=5, ge=1)
     db_max_overflow: int = Field(default=10, ge=0)
 
-    # redis, ephemeral pub/sub + rate limiting. Reads TASKWEAVE_REDIS_URL first,
+    # redis, ephemeral pub/sub + rate limiting. Reads EREBUS_REDIS_URL first,
     # then a bare REDIS_URL.
     redis_url: str = Field(
         default="redis://localhost:6379/0",
-        validation_alias=AliasChoices("TASKWEAVE_REDIS_URL", "REDIS_URL"),
+        validation_alias=AliasChoices("EREBUS_REDIS_URL", "REDIS_URL"),
     )
 
     # auth / sessions

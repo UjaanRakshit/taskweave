@@ -2,8 +2,8 @@
 #   app       - the API + same-origin frontend (serves HTTP)
 #   worker    - claims and runs attempts (the execution loop)
 #   scheduler - reaper sweeps, timer wakes, callback expiry, cron enqueue (one)
-# DATABASE_URL is set by `fly postgres attach`; TASKWEAVE_REDIS_URL is a secret.
-app = 'taskweave-ujaan'
+# DATABASE_URL is set by `fly postgres attach`; EREBUS_REDIS_URL is a secret.
+app = 'erebus-ujaan'
 primary_region = 'iad'
 
 [build]
@@ -13,8 +13,8 @@ primary_region = 'iad'
   release_command = 'uv run alembic -c libs/db/alembic.ini upgrade head'
 
 [env]
-  TASKWEAVE_ENVIRONMENT = 'prod'
-  TASKWEAVE_LOG_LEVEL = 'INFO'
+  EREBUS_ENVIRONMENT = 'prod'
+  EREBUS_LOG_LEVEL = 'INFO'
 
 [processes]
   app = 'uv run uvicorn api.main:app --host 0.0.0.0 --port 8000'

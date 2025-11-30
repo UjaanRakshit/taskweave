@@ -1,1 +1,1 @@
-"""TaskWeave worker process."""
+"""Erebus worker process."""

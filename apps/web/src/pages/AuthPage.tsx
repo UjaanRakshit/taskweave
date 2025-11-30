@@ -32,7 +32,7 @@ export function AuthPage() {
         <ThemeToggle />
       </div>
       <form className="card auth-card" onSubmit={submit}>
-        <h1 style={{ marginTop: 0 }}>TaskWeave</h1>
+        <h1 style={{ marginTop: 0 }}>Erebus</h1>
         <p className="muted" style={{ marginTop: -8 }}>
           {mode === "login" ? "Sign in to your workspace" : "Create a workspace"}
         </p>

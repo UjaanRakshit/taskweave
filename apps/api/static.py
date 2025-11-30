@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-_DIST = os.environ.get("TASKWEAVE_WEB_DIST", "/app/web-dist")
+_DIST = os.environ.get("EREBUS_WEB_DIST", "/app/web-dist")
 
 # paths owned by the backend; the SPA fallback must not answer these
 _API_PREFIXES = ("/api", "/ws", "/healthz", "/readyz", "/metrics")

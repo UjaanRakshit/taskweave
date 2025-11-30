@@ -1,5 +1,5 @@
 [project]
-name = "taskweave"
+name = "erebus"
 version = "0.1.0"
 description = "Multi-tenant workflow orchestration service"
 readme = "README.md"

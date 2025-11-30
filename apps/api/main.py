@@ -34,7 +34,7 @@ def create_app() -> FastAPI:
 
     # debug stays off at the Starlette level so unhandled errors flow through our
     # exception handler (the error envelope) instead of a raw traceback response
-    app = FastAPI(title="TaskWeave", version="0.1.0")
+    app = FastAPI(title="Erebus", version="0.1.0")
 
     app.add_middleware(RequestIdMiddleware)
     install_error_handlers(app)

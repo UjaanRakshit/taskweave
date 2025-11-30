@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 def test_metrics_endpoint_ok(client: TestClient) -> None:
     resp = client.get("/metrics")
     assert resp.status_code == 200
-    assert "taskweave_auth_attempts_total" in resp.text
+    assert "erebus_auth_attempts_total" in resp.text
 
 
 def test_metrics_counts_auth_failure(client: TestClient, clean_db: None) -> None:
@@ -18,7 +18,7 @@ def test_metrics_counts_auth_failure(client: TestClient, clean_db: None) -> None
     line = [
         ln
         for ln in body.splitlines()
-        if ln.startswith("taskweave_auth_attempts_total{")
+        if ln.startswith("erebus_auth_attempts_total{")
         and 'method="session"' in ln
         and 'result="failure"' in ln
     ]
@@ -34,7 +34,7 @@ def test_metrics_counts_auth_success(client: TestClient, clean_db: None) -> None
     line = [
         ln
         for ln in body.splitlines()
-        if ln.startswith("taskweave_auth_attempts_total{")
+        if ln.startswith("erebus_auth_attempts_total{")
         and 'method="session"' in ln
         and 'result="success"' in ln
     ]

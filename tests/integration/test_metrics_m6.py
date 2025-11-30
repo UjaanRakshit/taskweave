@@ -6,15 +6,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 _EXPECTED_SERIES = [
-    "taskweave_claim_latency_seconds",
-    "taskweave_task_duration_seconds",
-    "taskweave_attempts_in_flight",
-    "taskweave_queue_depth",
-    "taskweave_ws_connections",
-    "taskweave_rate_limit_hits_total",
-    "taskweave_task_retries_total",
-    "taskweave_lease_expiries_total",
-    "taskweave_run_outcomes_total",
+    "erebus_claim_latency_seconds",
+    "erebus_task_duration_seconds",
+    "erebus_attempts_in_flight",
+    "erebus_queue_depth",
+    "erebus_ws_connections",
+    "erebus_rate_limit_hits_total",
+    "erebus_task_retries_total",
+    "erebus_lease_expiries_total",
+    "erebus_run_outcomes_total",
 ]
 
 

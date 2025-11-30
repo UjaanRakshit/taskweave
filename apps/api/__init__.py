@@ -1,1 +1,1 @@
-"""TaskWeave API service (REST + WS)."""
+"""Erebus API service (REST + WS)."""

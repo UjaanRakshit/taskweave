@@ -1,1 +1,1 @@
-"""TaskWeave shared library: config, logging, errors, middleware."""
+"""Erebus shared library: config, logging, errors, middleware."""

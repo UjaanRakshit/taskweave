@@ -13,13 +13,13 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: taskweave
-          POSTGRES_PASSWORD: taskweave
-          POSTGRES_DB: taskweave
+          POSTGRES_USER: erebus
+          POSTGRES_PASSWORD: erebus
+          POSTGRES_DB: erebus
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U taskweave"
+          --health-cmd "pg_isready -U erebus"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -34,8 +34,8 @@ jobs:
           --health-retries 10
 
     env:
-      TASKWEAVE_DATABASE_URL: postgresql+psycopg://taskweave:taskweave@localhost:5432/taskweave
-      TASKWEAVE_REDIS_URL: redis://localhost:6379/0
+      EREBUS_DATABASE_URL: postgresql+psycopg://erebus:erebus@localhost:5432/erebus
+      EREBUS_REDIS_URL: redis://localhost:6379/0
 
     steps:
       - uses: actions/checkout@v4
