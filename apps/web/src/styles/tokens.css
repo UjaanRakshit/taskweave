@@ -1,0 +1,135 @@
+/* TaskWeave design tokens
+   Single source of truth for color, spacing, radius, type.
+   Import once at app root (e.g. in apps/web/src/main.tsx: import "./styles/tokens.css").
+   Theme is switched by setting data-theme="dark" | "light" on <html> (or a root element).
+   Default below is dark; light overrides follow.
+   Every color is referenced elsewhere ONLY as var(--tw-...). Never hardcode hex in components. */
+
+:root,
+:root[data-theme="dark"] {
+  /* --- Surfaces (three depth levels + chip + overlay) --- */
+  --tw-page:        #0d0d0f;   /* app background, the deepest layer */
+  --tw-bg:          #141417;   /* panels / content regions */
+  --tw-surface:     #1a1a1e;   /* raised cards, inputs-at-rest containers */
+  --tw-chip:        #26262c;   /* neutral pill / secondary fill / avatar */
+  --tw-overlay:     rgba(0,0,0,0.55); /* modal scrim */
+
+  /* --- Hairline borders --- */
+  --tw-border:      rgba(255,255,255,0.08); /* default 0.5px hairline */
+  --tw-border-strong: rgba(255,255,255,0.16); /* hover / emphasis */
+
+  /* --- Text --- */
+  --tw-text:        #ededf0;   /* primary */
+  --tw-text-muted:  #9a9aa4;   /* secondary / labels */
+  --tw-text-faint:  #6b6b74;   /* hints, placeholders, disabled */
+
+  /* --- Ink (monochrome "filled" element: logo mark, optional ink button) --- */
+  --tw-ink:         #ededf0;
+  --tw-ink-on:      #141417;
+
+  /* --- Accent: the ONLY chromatic accent. Primary action + focus only. --- */
+  --tw-accent:      #3da57f;   /* emerald, desaturated for graphite */
+  --tw-accent-hover:#46b98f;
+  --tw-accent-on:   #06120d;   /* text/icon on accent fill */
+  --tw-focus:       #3da57f;
+  --tw-focus-ring:  rgba(61,165,127,0.22);
+
+  /* --- Run-state colors (functional, used on the live-run canvas + badges) --- */
+  --tw-state-pending:   #7e7e88;  /* neutral gray */
+  --tw-state-running:   #6ea8ff;  /* blue — active */
+  --tw-state-waiting:   #d6a24a;  /* amber — parked, no worker */
+  --tw-state-retrying:  #d6a24a;  /* amber, distinguished by motion/badge */
+  --tw-state-succeeded: #54c79b;  /* green */
+  --tw-state-failed:    #e3736f;  /* red */
+  --tw-state-skipped:   #5a5a63;  /* dim gray */
+
+  /* --- Semantic surfaces (advisories, toasts) --- */
+  --tw-warn-text:   #d6a24a;
+  --tw-warn-soft:   #211c12;
+  --tw-warn-border: rgba(214,162,74,0.32);
+  --tw-danger-text: #e3736f;
+  --tw-danger-soft: #221314;
+  --tw-danger-border: rgba(227,115,111,0.32);
+  --tw-success-text:#54c79b;
+  --tw-success-soft:#0f1d17;
+  --tw-success-border: rgba(84,199,155,0.30);
+
+  /* --- Radius --- */
+  --tw-radius-sm:   6px;
+  --tw-radius-md:   8px;
+  --tw-radius-lg:   11px;
+  --tw-radius-xl:   14px;
+  --tw-radius-pill: 20px;
+
+  /* --- Spacing scale (use for vertical rhythm) --- */
+  --tw-space-1: 4px;
+  --tw-space-2: 8px;
+  --tw-space-3: 12px;
+  --tw-space-4: 16px;
+  --tw-space-6: 24px;
+  --tw-space-8: 32px;
+
+  /* --- Type --- */
+  --tw-font-sans: "Geist", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --tw-font-mono: "Geist Mono", ui-monospace, "SF Mono", "Cascadia Code", monospace;
+  --tw-text-xs: 12px;
+  --tw-text-sm: 13px;
+  --tw-text-base: 14px;
+  --tw-text-lg: 17px;
+  --tw-text-xl: 19px;
+  --tw-text-2xl: 24px;
+  --tw-tracking-tight: -0.015em; /* for large headings / wordmark */
+
+  /* --- Focus ring helper --- */
+  --tw-ring: 0 0 0 3px var(--tw-focus-ring);
+}
+
+:root[data-theme="light"] {
+  --tw-page:        #f6f6f4;
+  --tw-bg:          #ffffff;
+  --tw-surface:     #fafaf9;
+  --tw-chip:        #ececea;
+  --tw-overlay:     rgba(15,15,20,0.4);
+
+  --tw-border:      rgba(15,15,20,0.10);
+  --tw-border-strong: rgba(15,15,20,0.20);
+
+  --tw-text:        #16161a;
+  --tw-text-muted:  #5f5f69;
+  --tw-text-faint:  #9a9aa2;
+
+  --tw-ink:         #16161a;
+  --tw-ink-on:      #ffffff;
+
+  --tw-accent:      #1f7a57;   /* emerald, darkened for white bg contrast */
+  --tw-accent-hover:#1a6b4c;
+  --tw-accent-on:   #ffffff;
+  --tw-focus:       #1f7a57;
+  --tw-focus-ring:  rgba(31,122,87,0.16);
+
+  --tw-state-pending:   #73737d;
+  --tw-state-running:   #2f6fd0;
+  --tw-state-waiting:   #8a5a0d;
+  --tw-state-retrying:  #8a5a0d;
+  --tw-state-succeeded: #0f6e56;
+  --tw-state-failed:    #a32d2d;
+  --tw-state-skipped:   #b4b2a9;
+
+  --tw-warn-text:   #8a5a0d;
+  --tw-warn-soft:   #faf3e1;
+  --tw-warn-border: rgba(138,90,13,0.28);
+  --tw-danger-text: #a32d2d;
+  --tw-danger-soft: #fbecec;
+  --tw-danger-border: rgba(163,45,45,0.28);
+  --tw-success-text:#0f6e56;
+  --tw-success-soft:#e7f4ee;
+  --tw-success-border: rgba(15,110,86,0.28);
+}
+
+/* Base element defaults so the shell inherits the theme without per-component work. */
+html, body {
+  background: var(--tw-page);
+  color: var(--tw-text);
+  font-family: var(--tw-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
