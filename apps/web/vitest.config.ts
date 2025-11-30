@@ -8,6 +8,11 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
-    environment: "node",
+    // jsdom for everything (graph tests are pure and unaffected); the URL makes
+    // window.localStorage available for the theme test.
+    environment: "jsdom",
+    environmentOptions: {
+      jsdom: { url: "http://localhost/" },
+    },
   },
 });
