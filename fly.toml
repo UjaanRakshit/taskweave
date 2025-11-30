@@ -1,6 +1,8 @@
-# Fly.io config for the api service. Worker and scheduler process groups get
-# wired up in M8. DATABASE_URL is set by `fly postgres attach`; the app reads it
-# directly. Redis (TASKWEAVE_REDIS_URL) gets wired in M6 when it is first used.
+# Fly.io config: three process groups off one image.
+#   app       - the API + same-origin frontend (serves HTTP)
+#   worker    - claims and runs attempts (the execution loop)
+#   scheduler - reaper sweeps, timer wakes, callback expiry, cron enqueue (one)
+# DATABASE_URL is set by `fly postgres attach`; TASKWEAVE_REDIS_URL is a secret.
 app = 'taskweave-ujaan'
 primary_region = 'iad'
 
@@ -14,12 +16,18 @@ primary_region = 'iad'
   TASKWEAVE_ENVIRONMENT = 'prod'
   TASKWEAVE_LOG_LEVEL = 'INFO'
 
+[processes]
+  app = 'uv run uvicorn api.main:app --host 0.0.0.0 --port 8000'
+  worker = 'uv run python -m worker.main'
+  scheduler = 'uv run python -m scheduler.main'
+
 [http_service]
   internal_port = 8000
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 1
+  processes = ['app']
 
   # liveness gates traffic; /readyz stays available as a DB+Redis readiness probe
   [[http_service.checks]]
@@ -29,6 +37,13 @@ primary_region = 'iad'
     method = 'GET'
     path = '/healthz'
 
+# the api keeps the roomier machine; worker/scheduler run lean to keep cost down
 [[vm]]
+  processes = ['app']
   size = 'shared-cpu-1x'
   memory = '512mb'
+
+[[vm]]
+  processes = ['worker', 'scheduler']
+  size = 'shared-cpu-1x'
+  memory = '256mb'
