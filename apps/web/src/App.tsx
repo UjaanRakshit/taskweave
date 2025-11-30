@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "@/auth/AuthContext";
 import { Loading } from "@/ui/common";
+import { ThemeToggle } from "@/ui/ThemeToggle";
 import { AuthPage } from "@/pages/AuthPage";
 import { WorkflowListPage } from "@/pages/WorkflowListPage";
 import { WorkflowEditorPage } from "@/pages/WorkflowEditorPage";
@@ -27,6 +28,7 @@ function TopBar() {
       </nav>
       <span className="spacer" />
       <span className="muted mono">{me?.user_id ? "session" : me?.kind}</span>
+      <ThemeToggle />
       <button className="ghost" onClick={() => void logout()}>
         Log out
       </button>

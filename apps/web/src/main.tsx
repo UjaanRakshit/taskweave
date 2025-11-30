@@ -6,10 +6,15 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { AuthProvider } from "@/auth/AuthContext";
 import { App } from "@/App";
+import { initTheme } from "@/ui/theme";
 import { ToastProvider, useToast } from "@/ui/Toast";
 
 import "reactflow/dist/style.css";
+import "@/styles/tokens.css";
 import "@/styles.css";
+
+// apply the persisted theme before first paint to avoid a flash of the wrong one
+initTheme();
 
 // A single QueryClient whose cache-level error handler turns any unhandled API
 // error envelope into a toast (401s stay quiet; the router handles them).
