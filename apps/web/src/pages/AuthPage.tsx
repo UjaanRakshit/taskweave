@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { ApiError } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { ThemeToggle } from "@/ui/ThemeToggle";
 
 export function AuthPage() {
   const { login, signup } = useAuth();
@@ -27,6 +28,9 @@ export function AuthPage() {
 
   return (
     <div className="auth-wrap">
+      <div style={{ position: "fixed", top: 16, right: 16 }}>
+        <ThemeToggle />
+      </div>
       <form className="card auth-card" onSubmit={submit}>
         <h1 style={{ marginTop: 0 }}>TaskWeave</h1>
         <p className="muted" style={{ marginTop: -8 }}>

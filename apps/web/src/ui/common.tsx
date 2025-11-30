@@ -1,12 +1,13 @@
 // Small shared presentational pieces used across pages.
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 import { stateColor } from "@/lib/states";
 
 export function StateBadge({ state }: { state: string }) {
+  // the .badge class derives a tinted fill + colored text/border from this var
   return (
-    <span className="badge" style={{ background: stateColor(state) }}>
+    <span className="badge" style={{ "--badge-color": stateColor(state) } as CSSProperties}>
       {state}
     </span>
   );
@@ -28,7 +29,7 @@ export function Loading({ label = "Loading" }: { label?: string }) {
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="empty">
-      <div style={{ fontSize: 16, color: "var(--text)" }}>{title}</div>
+      <div style={{ fontSize: 16, color: "var(--tw-text)" }}>{title}</div>
       {hint && <div style={{ marginTop: 6 }}>{hint}</div>}
     </div>
   );

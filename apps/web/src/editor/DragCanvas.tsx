@@ -13,7 +13,6 @@ import ReactFlow, {
 } from "reactflow";
 
 import type { GraphNode } from "@/api/types";
-import { stateColor } from "@/lib/states";
 import { NodeConfigFields, TASK_TYPE_LABELS, TASK_TYPES, defaultConfig } from "./nodeConfig";
 import { layout } from "./layout";
 import type { GraphDraft } from "./useGraphDraft";
@@ -29,10 +28,10 @@ export function DragCanvas({ draft }: { draft: GraphDraft }) {
       data: { label: nodeLabel(n) },
       position: { x: 0, y: 0 },
       style: {
-        border: `2px solid ${n.key === selected ? "var(--accent)" : "var(--border)"}`,
+        border: `2px solid ${n.key === selected ? "var(--tw-accent)" : "var(--tw-border-strong)"}`,
         borderRadius: 8,
-        background: "var(--surface-2)",
-        color: "var(--text)",
+        background: "var(--tw-surface)",
+        color: "var(--tw-text)",
         fontSize: 13,
         width: 150,
       },
@@ -52,7 +51,7 @@ export function DragCanvas({ draft }: { draft: GraphDraft }) {
         source: e.from,
         target: e.to,
         animated: false,
-        style: { stroke: "var(--border)" },
+        style: { stroke: "var(--tw-border-strong)" },
       })),
     [graph.edges],
   );
@@ -105,7 +104,7 @@ export function DragCanvas({ draft }: { draft: GraphDraft }) {
             fitView
             proOptions={{ hideAttribution: true }}
           >
-            <Background color="var(--border)" gap={18} />
+            <Background color="var(--tw-border-strong)" gap={18} />
             <Controls />
           </ReactFlow>
         </div>
@@ -138,9 +137,7 @@ function NodePanel({
   return (
     <div>
       <div className="spread" style={{ marginBottom: 10 }}>
-        <strong className="mono" style={{ color: stateColor("ready") }}>
-          {node.key}
-        </strong>
+        <strong className="mono">{node.key}</strong>
         <button
           className="danger ghost"
           onClick={() => {

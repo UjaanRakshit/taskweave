@@ -89,24 +89,27 @@ export function WorkflowEditorPage() {
         }
       />
 
-      <div className="row" style={{ marginBottom: 16 }}>
-        <button className={tab === "form" ? "primary" : ""} onClick={() => setTab("form")}>
+      <div className="tabs" style={{ marginBottom: 16 }}>
+        <button className={`tab ${tab === "form" ? "active" : ""}`} onClick={() => setTab("form")}>
           Form
         </button>
-        <button className={tab === "canvas" ? "primary" : ""} onClick={() => setTab("canvas")}>
+        <button className={`tab ${tab === "canvas" ? "active" : ""}`} onClick={() => setTab("canvas")}>
           Canvas
         </button>
-        <button className={tab === "schedules" ? "primary" : ""} onClick={() => setTab("schedules")}>
+        <button
+          className={`tab ${tab === "schedules" ? "active" : ""}`}
+          onClick={() => setTab("schedules")}
+        >
           Schedules
         </button>
       </div>
 
       {tab !== "schedules" && draft.errors.length > 0 && (
-        <div className="card" style={{ marginBottom: 16, borderColor: "var(--danger)" }}>
-          <strong className="error-text">Graph not valid</strong>
+        <div className="advisory warn" style={{ marginBottom: 16 }}>
+          <strong>Graph not valid yet</strong>
           <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
             {draft.errors.map((e, i) => (
-              <li key={i} className="error-text">
+              <li key={i}>
                 <span className="mono">{e.locator}</span>: {e.message}
               </li>
             ))}

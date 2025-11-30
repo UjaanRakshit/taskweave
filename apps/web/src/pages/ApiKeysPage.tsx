@@ -51,10 +51,7 @@ export function ApiKeysPage() {
         </form>
 
         {revealed && (
-          <div
-            className="card"
-            style={{ marginTop: 14, borderColor: "var(--warn)", background: "var(--surface-2)" }}
-          >
+          <div className="advisory warn" style={{ marginTop: 14 }}>
             <div className="spread">
               <strong>Copy your secret now — it won't be shown again.</strong>
               <button

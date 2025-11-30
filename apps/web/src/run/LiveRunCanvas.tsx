@@ -2,7 +2,7 @@
 // states as WS deltas arrive. Layout/edges come from the static graph; per-node
 // color/pulse/badge come from the live stream.
 
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import ReactFlow, { Background, Controls, Handle, Position, type Edge, type Node, type NodeProps } from "reactflow";
 
 import type { Graph } from "@/api/types";
@@ -28,7 +28,7 @@ function LiveNode({ data }: NodeProps<LiveNodeData>) {
       <div className="node-key">{data.label}</div>
       <div className="node-type">{data.type}</div>
       <div className="row" style={{ gap: 6, marginTop: 4 }}>
-        <span className="badge" style={{ background: color }}>
+        <span className="badge" style={{ "--badge-color": color } as CSSProperties}>
           {data.state}
         </span>
         {isWaiting && <span className="muted">⏳ waiting</span>}
@@ -67,7 +67,7 @@ export function LiveRunCanvas({
         source: edge.from,
         target: edge.to,
         animated: srcState === "running",
-        style: { stroke: active ? "var(--st-succeeded)" : "var(--border)" },
+        style: { stroke: active ? "var(--tw-state-succeeded)" : "var(--tw-border-strong)" },
       };
     });
     return { nodes: layout(base, e), edges: e };
@@ -84,7 +84,7 @@ export function LiveRunCanvas({
         nodesDraggable={false}
         nodesConnectable={false}
       >
-        <Background color="var(--border)" gap={18} />
+        <Background color="var(--tw-border-strong)" gap={18} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>
