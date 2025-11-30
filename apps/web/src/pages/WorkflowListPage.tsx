@@ -69,7 +69,7 @@ export function WorkflowListPage() {
                   onClick={() => navigate(`/workflows/${wf.id}`)}
                 >
                   <td>{wf.name}</td>
-                  <td className="mono">{wf.current_version_id ? "set" : "—"}</td>
+                  <td className="mono">{wf.current_version_id ? "set" : "-"}</td>
                   <td className="muted">{fmtTime(wf.updated_at)}</td>
                 </tr>
               ))}

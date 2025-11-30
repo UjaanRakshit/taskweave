@@ -58,7 +58,7 @@ export function PageHead({ title, subtitle, actions }: { title: string; subtitle
 }
 
 export function fmtTime(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = new Date(iso);
   return d.toLocaleString();
 }

@@ -36,8 +36,8 @@
 
   /* --- Run-state colors (functional, used on the live-run canvas + badges) --- */
   --tw-state-pending:   #7e7e88;  /* neutral gray */
-  --tw-state-running:   #6ea8ff;  /* blue — active */
-  --tw-state-waiting:   #d6a24a;  /* amber — parked, no worker */
+  --tw-state-running:   #6ea8ff;  /* blue, active */
+  --tw-state-waiting:   #d6a24a;  /* amber, parked, no worker */
   --tw-state-retrying:  #d6a24a;  /* amber, distinguished by motion/badge */
   --tw-state-succeeded: #54c79b;  /* green */
   --tw-state-failed:    #e3736f;  /* red */

@@ -1,7 +1,7 @@
 """Scheduler + reaper process.
 
 On each interval: sweep expired leases and timeouts (crash recovery), wake due
-delay/timer tasks, expire stale webhook callbacks, and — if elected leader —
+delay/timer tasks, expire stale webhook callbacks, and (if elected leader)
 enqueue runs for due cron schedules.
 """
 

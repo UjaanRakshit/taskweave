@@ -1,143 +1,162 @@
 # Erebus
 
-Multi-tenant workflow orchestration service. Users define workflows as DAGs of
-tasks, run them, and watch execution animate live in the browser. Backed by
-durable Postgres state, idempotent execution, retries, and a full audit trail.
+A durable, multi-tenant workflow engine. Users define workflows as DAGs of tasks, trigger runs over an API or a cron schedule, and watch every task animate through its state **live in the browser**. Erebus uses Postgres as both the source of truth *and* the work queue: claims are atomic `FOR UPDATE SKIP LOCKED`, every state change is a single transaction, and dependency release, retries, timeouts, and crash recovery are all proven by test. Redis carries only ephemeral real-time fan-out and rate-limit counters; lose it and the engine keeps running. The whole thing (API, worker, scheduler, and a React frontend) ships from one image to a live URL.
 
-## Status
+![Erebus: authoring a workflow and watching a run animate live](media/erebus-demo.gif)
 
-Work in progress, built milestone by milestone.
+> Authoring a DAG in the browser, triggering a run, and watching tasks animate `pending → running → succeeded` over a WebSocket: snapshot-on-connect then live deltas, straight from the deployed app at **[erebus-ujaan.fly.dev](https://erebus-ujaan.fly.dev)**.
 
-Live: https://erebus-ujaan.fly.dev — the React frontend and the API are
-served from one origin. Sign up, author a workflow, and trigger a run from the UI.
+[Quickstart](#quickstart) · [Highlights](#highlights) · [Architecture](#architecture) · [Execution model](#execution-model) · [Correctness](#correctness) · [Build & test](#build-test-deploy)
 
-### Done so far
+## Highlights
 
-- **M0 Foundation:** monorepo layout, uv tooling + lockfile, FastAPI skeleton
-  (`/healthz`, `/readyz`, `/api/v1/ping`), shared config + structured JSON
-  logging + request_id middleware + error envelope, SQLAlchemy engine/session,
-  tenant-scoped repository base, Alembic baseline migration, worker/scheduler
-  stubs, Dockerfiles + compose for local dev, CI, Fly.io deploy config.
-- **M1 Auth & tenancy:** tenants/users/api_keys/sessions tables, argon2id
-  passwords, signup/login/logout/me over secure session cookies, API keys
-  (secret shown once, stored as sha256 hash + prefix), one unified auth
-  dependency resolving actor + tenant, repository-layer tenant scoping with
-  cross-tenant denial, the validation -> error-envelope path, and a `/metrics`
-  endpoint counting auth successes and failures.
-- **M2 Workflows & graph:** workflows + immutable workflow_versions tables,
-  workflow CRUD, version minting with monotonic version numbers, and a pure
-  `libs/core` graph validator (cycles, dangling edges, self-loops, duplicate
-  keys, unknown task types, per-type bad config, node/edge limits) that returns
-  every error at once with a stable code and locator in the standard envelope.
-  Versions are immutable; a new version is minted on each change.
-- **M3 Execution core:** runs/tasks/task_dependencies/attempts tables (attempts
-  are the queue), pure run/task/attempt state machines in `libs/core`, run
-  materialization, atomic claim via `FOR UPDATE SKIP LOCKED`, single-transaction
-  task completion with dependency release (tolerated vs intolerant failure,
-  cascading skips, atomic diamond joins), retries with backoff, run trigger +
-  read endpoints, and a worker claim-execute-complete loop. Concurrency tests
-  prove no double-claim and exactly-once join release, looped to catch races.
-- **M4 Durability & recovery:** leases + heartbeats, a reaper that re-queues
-  dead-worker attempts (or terminal-fails when retries are exhausted), per-task
-  retry/backoff with spacing, per-task timeouts, run-level idempotent triggers
-  (`Idempotency-Key`), cooperative cancellation, restart recovery, and a stable
-  per-attempt idempotency key for at-least-once + idempotent effects. `/metrics`
-  adds retry, lease-expiry, timeout, and run-outcome counters. Crash recovery is
-  proven by test: kill a worker mid-flight, the attempt is reaped and completed
-  elsewhere with no manual step.
-- **M5 Task catalog & scheduling:** five task types (http with an SSRF guard
-  that blocks loopback/link-local/private/metadata addresses; delay/timer that
-  parks the task WAITING holding no worker and wakes on a durable `wake_at`
-  sweep; conditional branch with a safe no-eval grammar that selects one path
-  and skips the rest; transform/map with bounded fan-out; webhook that parks for
-  an external callback). A public single-use, expiring callback token endpoint
-  resumes parked webhook tasks. Cron schedules get CRUD; a scheduler enqueues
-  due runs under a Postgres advisory-lock leader election, idempotent on
-  `(schedule, fire_time)` so leadership churn never double-fires. `/metrics`
-  adds scheduler-enqueue, callback-consumed, and fan-out counters.
-- **M6 Real-time & API hardening:** a `GET /ws/runs/{id}` WebSocket that
-  authenticates, sends a full Postgres snapshot on connect, then streams live
-  deltas; state changes publish to Redis pub/sub from an after-commit listener
-  (so the API, worker, and scheduler all emit), and any replica fans them out to
-  connected clients. Reconnecting re-syncs via snapshot so nothing is lost.
-  Cursor pagination (`{data, next_cursor}`) on every list endpoint over the
-  time-sortable UUIDv7 ids. A Redis token-bucket rate limiter per api key and per
-  tenant returns `429 + Retry-After` in the envelope and fails open if Redis is
-  down. A paginated `GET /runs/{id}/audit` exposes the attempt history. `/metrics`
-  is completed to the full operational set: claim-latency and task-duration
-  histograms, queue-depth and attempts-in-flight gauges, open-WS-connections, and
-  rate-limit hits.
-- **M7 Frontend:** a React + Vite + TypeScript (strict) app served same-origin
-  with the API. Signup/login/logout with session-aware routing; a paginated
-  workflow list; a workflow editor with two authoring modes over one undo/redo
-  graph draft — a form-based fallback and a React Flow drag canvas (palette, drawn
-  edges, dagre auto-layout, side-panel config) — with client-side validation that
-  mirrors `libs/core` so invalid graphs are blocked before save. The centerpiece
-  live-run canvas animates the DAG through task states over the WebSocket
-  (per-state color, running pulse, waiting/retry badges, edges lighting as
-  upstreams succeed) and re-syncs via snapshot on reconnect. Paginated run history
-  with a state filter; run detail with the live canvas, task table, audit
-  timeline, and cancel; cron schedule and API-key management (one-time secret
-  reveal). Every surface has empty/loading/error states and the API error
-  envelope renders as toasts. Vitest unit tests prove client/server validation
-  parity; Playwright e2e covers the core flows against the live stack.
-- **M8 Deploy & ops:** the full topology runs on Fly.io as three process groups
-  off one image — `app` (API + same-origin frontend), `worker` (the execution
-  loop), and `scheduler` (reaper sweeps, timer wakes, callback expiry, cron
-  enqueue). Postgres is attached and Upstash Redis is wired via a Fly secret;
-  Alembic runs as a gated release step before new code serves traffic. Health
-  checks hit `/healthz`, readiness `/readyz`. Verified end-to-end against the live
-  deployment: sign up, author a workflow, trigger a run, and the worker executes
-  it to completion.
-- **M9 Design system & restyle:** a graphite monochrome aesthetic driven by a
-  single design-token file (`src/styles/tokens.css`) — the only place color is
-  defined. Hierarchy comes from three surface depths and hairline borders; color
-  appears in exactly two places: a single emerald accent reserved for primary
-  actions and focus, and functional run-state colors on the live-run canvas and
-  badges. Draft/validation advisories are calm amber; active tabs are a thin
-  underline. Dark and light themes switch via a persisted `data-theme` toggle in
-  the top nav. A unit test guards theme persistence; all prior tests stay green.
+- **Postgres is the queue.** No Celery, no SQS, no separate broker. Workers claim attempts with `UPDATE … FOR UPDATE SKIP LOCKED`, so two workers never run the same task and the queue is exactly as durable and transactional as the rest of the state. Concurrency tests prove **no double-claim** and **exactly-once join release** under contention, looped to surface races.
+- **Crash recovery with no manual step.** Tasks run under a lease with heartbeats; a reaper re-queues attempts abandoned by a dead worker (or terminal-fails them once retries are exhausted). A test kills a worker mid-flight and asserts the run still completes elsewhere.
+- **Durable waits that hold no worker.** Delay/timer and webhook tasks park to a `WAITING` state in Postgres and free their worker; a scheduler sweep wakes timers on a `wake_at`, and a single-use, expiring callback token resumes webhook tasks. A run can sleep for a day without occupying a thread.
+- **Live, reconnect-safe run canvas.** `GET /ws/runs/{id}` sends a full snapshot from Postgres on connect, then streams deltas published from an after-commit hook, so the API, worker, *and* scheduler all emit, any replica fans out to clients, and a refresh re-syncs from the snapshot with nothing lost.
+- **Real multi-tenancy and auth.** argon2id sessions + API keys (secret shown once, stored as a hash + prefix), one unified auth dependency, and tenant scoping enforced in the repository layer with cross-tenant denial tested.
+- **Production-shaped API.** One JSON error envelope everywhere, cursor pagination on every list endpoint, a Redis token-bucket rate limiter that **fails open** if Redis is down, idempotent run triggers via `Idempotency-Key`, a paginated audit log, and a `/metrics` endpoint covering queue depth, claim latency, task-duration histograms, retries, reaper re-queues, WS connections, and run outcomes.
+- **Live and verified.** Deployed on Fly.io as three process groups off one image. Green across **155 backend tests** (78 unit + 77 integration against real Postgres), **12 frontend unit tests** (client/server graph-validation parity), and **5 Playwright e2e** flows driven against the live stack, plus a strict `ruff` + `mypy --strict` gate.
 
-## Layout
+Stack: Python 3.12 · FastAPI · SQLAlchemy 2 (sync, psycopg3) · Alembic · Postgres · Redis · React 18 + Vite + TypeScript (strict) · React Flow + dagre · deployed on Fly.io.
 
-```
-apps/       api, worker, scheduler processes, web (React frontend)
-libs/       core (domain), db (engine/session/repo/migrations), common (config/log/errors)
-tests/      unit, integration, e2e
-docker/     Dockerfiles + compose for local dev
-```
+<table>
+  <tr>
+    <td width="50%"><img src="media/canvas.png" alt="Authoring a DAG on the drag canvas" width="100%"></td>
+    <td width="50%"><img src="media/run-complete.png" alt="A completed run on the live canvas" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Authoring a DAG on the drag canvas: palette, drawn edges, dagre auto-layout.</em></td>
+    <td align="center"><em>A run on the live canvas: every task succeeded, edges lit, streamed over the WebSocket.</em></td>
+  </tr>
+</table>
 
-## Local dev
+## Quickstart
 
-```bash
+Run the backend against a local Postgres + Redis (docker-compose), apply migrations, and serve the API:
+
+```sh
 uv sync --extra dev
 docker compose -f docker/docker-compose.yml up -d   # postgres + redis
-cp .env.example .env
 uv run alembic -c libs/db/alembic.ini upgrade head
-uv run uvicorn api.main:app --reload
+uv run uvicorn api.main:app --reload                # http://localhost:8000
 ```
 
-Then hit http://localhost:8000/healthz.
+In another shell, run a worker and the scheduler so triggered runs actually execute and timers wake:
 
-Frontend (proxies `/api` and `/ws` to the API above):
-
-```bash
-cd apps/web
-npm install
-npm run dev          # http://localhost:5173
+```sh
+uv run python -m worker.main       # claims and runs attempts
+uv run python -m scheduler.main    # reaper sweeps, timer wakes, cron enqueue
 ```
 
-## Quality
+Bring up the frontend (proxies `/api` and `/ws` to the API above):
 
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy libs apps
-uv run pytest
+```sh
+cd apps/web && npm install && npm run dev    # http://localhost:5173
+```
 
-cd apps/web
-npm run typecheck
-npm run build
-npm test             # vitest unit tests
-npm run test:e2e     # Playwright (needs the full stack running)
+Then sign up, author a workflow on the canvas, hit **Run**, and watch it animate. Or skip local setup entirely and use the live deployment: **[erebus-ujaan.fly.dev](https://erebus-ujaan.fly.dev)**.
+
+## What's inside
+
+| Layer | Implementation |
+|---|---|
+| Queue & claim | attempts table *is* the queue; atomic claim via `UPDATE … FOR UPDATE SKIP LOCKED`; one transaction per state change |
+| Orchestration | pure run/task/attempt state machines in `libs/core`; dependency release with tolerated-vs-intolerant failure, cascading skips, and atomic diamond joins |
+| Durability | per-attempt leases + heartbeats, a reaper for dead workers, per-task retries with backoff, per-task timeouts, run-level idempotent triggers, cooperative cancellation, restart recovery |
+| Task catalog | `http` (with an SSRF guard blocking loopback/link-local/private/metadata IPs), `delay`/timer, conditional `branch` (safe no-`eval` grammar), `transform_map` (bounded fan-out), `webhook_wait` (parks for an external callback) |
+| Scheduling | cron schedules with a Postgres advisory-lock leader election; enqueue is idempotent on `(schedule, fire_time)` so leadership churn never double-fires |
+| Realtime | `GET /ws/runs/{id}`: Postgres snapshot on connect, then deltas over Redis pub/sub from a SQLAlchemy after-commit listener; reconnect re-syncs |
+| API hardening | one error envelope, cursor pagination everywhere, Redis token-bucket rate limiting (fails open), `Idempotency-Key`, paginated audit log, full Prometheus metric set |
+| Frontend | React + Vite + strict TS; form **and** drag-canvas authoring over one undo/redo graph draft; client-side validation mirroring `libs/core`; the live-run canvas; graphite design-token system with dark/light themes |
+| Deploy | one Docker image, three Fly process groups (`app` / `worker` / `scheduler`); Alembic runs as a gated release step; same-origin frontend |
+
+Built milestone by milestone (M0-M9), each landing behind a green gate: foundation, auth & tenancy, the graph validator, the execution core, durability & recovery, the task catalog & scheduler, realtime & API hardening, the frontend, the deploy topology, and the design system.
+
+## Architecture
+
+A monorepo of three deployable apps over three shared libraries. `libs/core` is pure domain logic (no FastAPI, no database), so the state machines and graph rules are unit-tested in isolation and reused identically by the API, the worker, and (mirrored in TypeScript) the browser.
+
+```
+apps/
+  api/        FastAPI: auth, workflows, runs, schedules, api-keys, the
+              /ws/runs/{id} WebSocket, /metrics, and same-origin serving of
+              the built frontend.
+  worker/     the claim → execute → apply loop; one attempt per transaction.
+  scheduler/  reaper sweeps (lease expiry, timeouts), timer wakes, callback
+              expiry, and cron enqueue under an advisory-lock leader election.
+  web/        React + Vite + TypeScript frontend (drag canvas, live-run view).
+
+libs/
+  core/       pure domain: run/task/attempt state machines, edge resolution,
+              the graph validator + task-type registry, retry/backoff, branch
+              grammar, SSRF guard, cron + transform helpers. No I/O.
+  db/         SQLAlchemy models, session, tenant-scoped repositories, the
+              execution engine (materialize, claim, complete, release, reap,
+              wake, callbacks), cursor pagination, Alembic migrations.
+  common/     config, structured JSON logging, the error envelope, request-id
+              middleware, Prometheus metrics, Redis client, event publishing.
+
+tests/        unit (pure core) + integration (against real Postgres):
+              concurrency, durability, idempotency, tenancy, realtime, rate
+              limiting, pagination.
+```
+
+Postgres is the single source of truth and the work queue. Redis is strictly non-authoritative (pub/sub fan-out for the live canvas and rate-limit counters), so its loss degrades live updates and disables limiting but never corrupts or stalls execution (the rate limiter fails open and is logged). The frontend is served from the same origin as the API, so there is no CORS surface and the WebSocket shares the cookie session.
+
+## Execution model
+
+A run is **materialized** from an immutable workflow version: every node becomes a task row, every edge a dependency row, and source tasks (no incoming edges) get a queued attempt. The lifecycle of one attempt:
+
+1. **Claim.** A worker runs `UPDATE attempts … FOR UPDATE SKIP LOCKED LIMIT 1`, leasing exactly one due attempt. `SKIP LOCKED` means N workers scale out with zero coordination and never collide.
+2. **Execute.** The task body runs *outside* the DB transaction (it may do I/O). Attempts are scheduled against the **database clock**, not the worker's, so clock skew never makes a fresh attempt briefly unclaimable.
+3. **Apply.** The outcome commits in one transaction: the attempt and task move to a terminal state, downstream edges resolve, and any now-eligible downstream task is enqueued, all atomically. Downstream rows are locked so two parents completing a diamond join enqueue it **exactly once**.
+
+Failure is first-class: a task with retries left is re-queued with backoff; an exhausted or non-retryable failure is terminal and cascades skips down intolerant edges, while edges marked tolerant let the run continue. Durable waits (`delay`, `webhook_wait`) park to `WAITING` and release the worker; the scheduler resumes them. A late or duplicate completion of an already-finished attempt is a no-op, which is what makes at-least-once delivery safe.
+
+## Correctness
+
+The hard parts are concurrency, recovery, and idempotency, so those are tested against a **real Postgres**, not mocks, several with internal repeat-loops to shake out races.
+
+| Property | How it's verified |
+|---|---|
+| No double-claim | two workers race the same queue; every attempt is claimed once (looped) |
+| Exactly-once join release | a diamond DAG; the join task is enqueued exactly once when both parents finish |
+| Crash recovery | a worker is killed mid-attempt; the reaper re-queues it and another completes the run |
+| Retry then succeed / exhaust | forced failures retry with backoff, then succeed or terminal-fail as configured |
+| Timeout | a task exceeding `timeout_ms` is failed by the reaper sweep |
+| Idempotent trigger | a repeated `Idempotency-Key` returns the same run, including under a concurrent race |
+| At-least-once, no double effect | a re-queued attempt carries a stable idempotency key; late completions are no-ops |
+| Cooperative cancellation | a cancel stops in-flight work at the next heartbeat and skips un-started tasks |
+| Tenant isolation | cross-tenant reads and writes are denied at the repository layer |
+| Durable timer & callback | a delay parks `WAITING`, wakes on the sweep, and releases downstream; a webhook resumes from a single-use token (second use is rejected) |
+| Realtime fan-out | a state change in one process surfaces as a WS delta to a connected client; reconnect re-syncs from the snapshot |
+| Rate limiting & fail-open | the limiter returns `429 + Retry-After`; with Redis down it allows traffic instead of blocking |
+| Graph validation parity | the browser validator and `libs/core` return the same codes/locators for the same graph (unit-tested both sides) |
+
+Test suites: **155 backend** (`pytest`, 78 unit + 77 integration), **12 frontend unit** (`vitest`), and **5 Playwright e2e** against the live stack, behind a `ruff` + `ruff format` + `mypy --strict` gate.
+
+## Build, test, deploy
+
+Backend: requires [uv](https://docs.astral.sh/uv/) and a Postgres + Redis (the compose file provides both):
+
+```sh
+uv sync --extra dev
+uv run ruff check . && uv run mypy libs apps
+uv run pytest                      # 155 tests against a live Postgres
+```
+
+Frontend:
+
+```sh
+cd apps/web && npm install
+npm run typecheck && npm run build
+npm test                           # vitest unit tests
+npm run test:e2e                   # Playwright (needs the full stack up)
+```
+
+Deploy is one image to Fly.io with three process groups (`app`, `worker`, `scheduler`); Alembic runs as a gated release step, so a failed migration blocks the rollout. The frontend is compiled in a Node build stage and served same-origin by the API. Postgres is attached and Redis is wired via a Fly secret.
+
+```sh
+fly deploy --remote-only           # builds the image, runs migrations, rolls the machines
 ```

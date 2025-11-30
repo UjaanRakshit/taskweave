@@ -53,7 +53,7 @@ export function ApiKeysPage() {
         {revealed && (
           <div className="advisory warn" style={{ marginTop: 14 }}>
             <div className="spread">
-              <strong>Copy your secret now — it won't be shown again.</strong>
+              <strong>Copy your secret now. It won't be shown again.</strong>
               <button
                 className="ghost"
                 onClick={() => {

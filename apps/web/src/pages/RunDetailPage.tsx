@@ -123,11 +123,11 @@ export function RunDetailPage() {
                   <td>
                     <StateBadge state={a.state} />
                   </td>
-                  <td className="mono">{a.worker_id ?? "—"}</td>
+                  <td className="mono">{a.worker_id ?? "-"}</td>
                   <td className="muted">{fmtTime(a.started_at)}</td>
                   <td className="muted">{fmtTime(a.finished_at)}</td>
                   <td className="mono error-text">
-                    {a.error ? JSON.stringify(a.error).slice(0, 60) : "—"}
+                    {a.error ? JSON.stringify(a.error).slice(0, 60) : "-"}
                   </td>
                 </tr>
               ))}

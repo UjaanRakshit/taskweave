@@ -1,4 +1,4 @@
-/* Shell styles. All color comes from var(--tw-*) in styles/tokens.css — no hex
+/* Shell styles. All color comes from var(--tw-*) in styles/tokens.css; no hex
    here. Monochrome graphite: hierarchy from three surface depths
    (--tw-page < --tw-bg < --tw-surface) and hairline borders, not shadows.
    Color appears in exactly two places: the primary action (emerald accent) and
